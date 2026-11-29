@@ -318,12 +318,19 @@ export function ImportWizard({ companies, platforms, savedMappings }: WizardProp
               <span className="num font-medium">{preview.duplicateRowsInFile}</span> {t("sum.dupes")}
             </p>
           )}
-          {preview.warnings.map((w) => (
-            <p key={w} className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              {t(`warn.${w}`)}
-            </p>
-          ))}
+          {preview.warnings.map((w) =>
+            w === "spread" ? (
+              <p key={w} className="flex items-start gap-2 rounded-lg border bg-muted/60 p-3 text-sm leading-6 text-muted-foreground">
+                <Info className="mt-0.5 size-4 shrink-0 text-brand-primary dark:text-brand-accent" />
+                {t("warn.spread")}
+              </p>
+            ) : (
+              <p key={w} className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                {t(`warn.${w}`)}
+              </p>
+            ),
+          )}
 
           <Card>
             <CardHeader>

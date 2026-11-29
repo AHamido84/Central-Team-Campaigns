@@ -465,7 +465,7 @@
     },
     "warn": {
       "levelMismatch": "There is existing data for the same campaigns and days at a different level (e.g. campaign vs ad). Importing both levels double counts.",
-      "notDaily": "Some rows cover more than one day. Export with the Day breakdown."
+      "spread": "This file has totals for a whole period, not daily numbers, so each campaign's numbers were shared out evenly over the days of the period. Totals are exact, but the daily chart is an estimate. For an accurate daily curve, export from Ads Manager with the Day breakdown."
     },
     "campaignsTitle": "Campaigns in the file",
     "matched": "Existing",
@@ -480,7 +480,8 @@
       "missingCampaign": "Missing campaign name",
       "negativeSpend": "Negative spend",
       "notDaily": "Row covers more than one day",
-      "invalidNumber": "Invalid number in {field} (counted as zero)"
+      "invalidNumber": "Invalid number in {field} (counted as zero)",
+      "rangeTooLong": "The period is longer than 400 days. Export a shorter period."
     },
     "sampleTitle": "First 20 rows",
     "doneTitle": "Import complete",

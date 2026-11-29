@@ -12,6 +12,7 @@ export const metaAdapter: PlatformAdapter = {
     // Lead campaigns: Results are leads when the Leads column is missing.
     if (!row.leads && row.results && /lead/i.test(row.result_type)) row.leads = row.results;
     if (!row.messages && row.results && /messag|conversation/i.test(row.result_type)) row.messages = row.results;
+    if (!row.purchases && row.results && /purchase/i.test(row.result_type)) row.purchases = row.results;
     return row;
   },
 };

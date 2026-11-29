@@ -121,7 +121,7 @@ export async function previewImport(p: ImportPayload): Promise<PreviewResult> {
     return eLevel !== level;
   });
   if (otherLevel) warnings.push("levelMismatch");
-  if (rows.some((r) => r.issues.includes("notDaily"))) warnings.push("notDaily");
+  if (rows.some((r) => r.spreadDays)) warnings.push("spread");
 
   return {
     level,

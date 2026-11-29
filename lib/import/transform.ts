@@ -1,6 +1,7 @@
 import type { PlatformAdapter } from "./adapters/types";
 import { DATE_FIELDS, REQUIRED_FIELDS, TARGET_FIELDS, TEXT_FIELDS, type ColumnMapping, type TargetField } from "./fields";
 import { cleanNumber, normalizeHeader, parseDate } from "./normalize";
+import { addDays, diffDays } from "@/lib/dates";
 
 export type Cell = string | number | null | undefined;
 
@@ -36,6 +37,48 @@ export interface ImportRow {
   thruplay: number;
   engagement: number;
   issues: string[];
+  /** Set when this row is one day of a file row that covered several days (the number of days). */
+  spreadDays?: number;
+}
+
+/** Fields that add up over days; these are divided when a row covers a date range. */
+const ADDITIVE = [
+  "spend", "impressions", "reach", "clicks", "link_clicks", "results", "leads", "messages",
+  "purchases", "purchase_value", "video_views", "video_3s_views", "thruplay", "engagement",
+] as const;
+const MONEY = new Set<string>(["spend", "purchase_value"]);
+/** Longest range we spread (a bit over a year). Longer rows are rejected. */
+export const MAX_SPREAD_DAYS = 400;
+
+/**
+ * Splits a total into n parts that add back up exactly. Money keeps 2
+ * decimals; counts stay whole numbers (largest remainder method).
+ */
+export function splitTotal(total: number, n: number, decimals: number): number[] {
+  const f = 10 ** decimals;
+  const units = Math.round(total * f);
+  const base = Math.trunc(units / n);
+  let rest = units - base * n;
+  return Array.from({ length: n }, () => {
+    const extra = rest > 0 ? 1 : rest < 0 ? -1 : 0;
+    rest -= extra;
+    return (base + extra) / f;
+  });
+}
+
+/**
+ * A row for a whole period (Reporting starts → Reporting ends) becomes one row
+ * per day, with the totals shared out evenly. Totals stay exact; the daily
+ * curve is an estimate.
+ */
+export function spreadRow(row: ImportRow, end: string): ImportRow[] {
+  const n = diffDays(row.date, end) + 1;
+  const parts = Object.fromEntries(ADDITIVE.map((f) => [f, splitTotal(row[f], n, MONEY.has(f) ? 2 : 0)]));
+  return Array.from({ length: n }, (_, i) => {
+    const day = { ...row, issues: [...row.issues], date: addDays(row.date, i), spreadDays: n } as ImportRow;
+    for (const f of ADDITIVE) (day as unknown as Record<string, number>)[f] = parts[f][i];
+    return day;
+  });
 }
 
 /**
@@ -119,11 +162,19 @@ export function transformRows(headers: string[], rows: Cell[][], mapping: Column
     if (!row.campaign_name && !row.campaign_external_id) issues.push("missingCampaign");
     if (row.spend < 0) issues.push("negativeSpend");
 
-    // Date range rows (Reporting starts != ends) are not daily data.
+    // A row for a period (Reporting starts != ends) is shared out over its days.
     const end = parseDate(get("date_end"));
-    if (end && row.date && end !== row.date) issues.push("notDaily");
-
-    out.push(adapter.postProcess ? adapter.postProcess(row) : row);
+    const done = adapter.postProcess ? adapter.postProcess(row) : row;
+    if (end && row.date && end !== row.date) {
+      const days = diffDays(row.date, end) + 1;
+      if (days < 1) issues.push("invalidDate");
+      else if (days > MAX_SPREAD_DAYS) issues.push("rangeTooLong");
+      else {
+        out.push(...spreadRow(done, end));
+        return;
+      }
+    }
+    out.push(done);
   });
   return { rows: out, ignored };
 }
