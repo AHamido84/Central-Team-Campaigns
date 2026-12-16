@@ -183,7 +183,8 @@
     "secretsKeyMissing": "The encryption key is not set. Add SECRETS_KEY (or AUTH_SECRET) in Vercel.",
     "boardNotFound": "The board doesn't exist or the token can't see it.",
     "archiveFirst": "Archive the company before deleting it.",
-    "nameMismatch": "The name doesn't match the company name."
+    "nameMismatch": "The name doesn't match the company name.",
+    "companyHasData": "The company has data, so it can't be deleted. Delete its data first."
   },
   "status": {
     "active": "Active",
@@ -235,7 +236,7 @@
     "delete": {
       "button": "Delete permanently",
       "title": "Delete “{name}” permanently",
-      "body": "The company and all its data disappear from every screen and report. Rows are marked is_deleted in the Sheet, not erased, so they can be restored by hand. Tokens are wiped.",
+      "body": "Only an empty company can be deleted: no campaigns, results, creatives, budgets or customers. Its ad accounts, tokens and Monday links go with it. Rows are marked deleted in the Sheet, not erased.",
       "counting": "Counting data…",
       "empty": "The company has no data.",
       "typeName": "Type the company name to confirm: {name}",
@@ -255,7 +256,8 @@
         "CrmBoards": "Monday boards",
         "Customers": "CRM customers",
         "Secrets": "Tokens"
-      }
+      },
+      "blocked": "This company has campaigns, results or other work data, so it can't be deleted. Delete that data first, or keep it archived."
     }
   },
   "accounts": {

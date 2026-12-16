@@ -24,7 +24,7 @@ describe("delete company", () => {
     for (const c of [a, b]) {
       const camp = await repo.insert("Campaigns", { company_id: c.id, name: "x" }, "t");
       await repo.insert("DailyResults", { company_id: c.id, campaign_id: camp.id, date: "2026-12-01", spend: 10, row_key: c.id }, "t");
-      const cr = await repo.insert("Creatives", { company_id: c.id, name: "c" }, "t");
+      const cr = await repo.insert("Creatives", { company_id: c.id, title: "c" }, "t");
       await repo.insert("CreativeVersions", { creative_id: cr.id }, "t");
       await repo.insert("Customers", { company_id: c.id, row_key: `1:${c.id}` }, "t");
       await saveCompanyToken("meta", c.id, "EAAB" + "x".repeat(40), "t");
@@ -44,5 +44,17 @@ describe("delete company", () => {
     expect(deletedSecret.ciphertext).toBe("");
     expect((await repo.getAll("Users"))[0].company_ids).toEqual([b.id]);
     expect(await companyDataCounts(a.id)).toEqual({});
+  });
+});
+
+describe("empty companies only", () => {
+  it("flags work data but not setup rows", async () => {
+    const { blockingData } = await import("@/lib/companies/delete");
+    const c = await repo.insert("Companies", { name_ar: "ج", status: "archived" }, "t");
+    await repo.insert("AdAccounts", { company_id: c.id, account_name: "a" }, "t");
+    await saveCompanyToken("meta", c.id, "EAAB" + "y".repeat(40), "t");
+    expect(blockingData(await companyDataCounts(c.id))).toEqual([]);
+    await repo.insert("Campaigns", { company_id: c.id, name: "x" }, "t");
+    expect(blockingData(await companyDataCounts(c.id))).toEqual(["Campaigns"]);
   });
 });

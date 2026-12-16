@@ -1,10 +1,19 @@
 import { bulkUpdate, getAll, update } from "@/lib/sheets/repository";
 import type { TableName } from "@/lib/sheets/tables";
+import { BLOCKING } from "./blocking";
 
 /** Tabs that hold a company's own rows. Logs (SyncRuns, ImportChanges, ActivityLog) are kept as history. */
 const OWNED: TableName[] = ["AdAccounts", "Campaigns", "AdSets", "Creatives", "CreativeSchedule", "DailyResults", "ImportBatches", "Budgets", "Targets", "CrmBoards", "Customers", "Secrets"];
 
 export type CompanyData = Partial<Record<TableName, number>>;
+
+/**
+ * Real work data. A company with any of these can't be deleted (Ahmed's choice,
+ * 2026-12-16): only empty companies go. Setup rows (ad accounts, tokens,
+ * Monday board links) don't count and are removed with the company.
+ */
+export const blockingData = (counts: CompanyData) => BLOCKING.filter((t) => (counts[t] ?? 0) > 0);
+export { BLOCKING };
 
 /** How many rows of each kind belong to the company (shown before deleting). */
 export async function companyDataCounts(companyId: string): Promise<CompanyData> {

@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { companyDataAction, deleteCompanyAction } from "@/lib/actions/companies";
+import { BLOCKING } from "@/lib/companies/blocking";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -20,6 +21,7 @@ export function DeleteCompanyButton({ id, name }: { id: string; name: string }) 
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [typed, setTyped] = useState("");
   const entries = Object.entries(counts ?? {});
+  const blocked = entries.some(([k, n]) => n > 0 && (BLOCKING as readonly string[]).includes(k));
   return (
     <>
       <Button
@@ -57,15 +59,19 @@ export function DeleteCompanyButton({ id, name }: { id: string; name: string }) 
             ) : (
               <p className="text-muted-foreground">{t("empty")}</p>
             )}
-            <Field label={t("typeName", { name })} htmlFor="del-name">
-              <Input id="del-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
-            </Field>
+            {blocked ? (
+              <p className="text-destructive">{t("blocked")}</p>
+            ) : (
+              <Field label={t("typeName", { name })} htmlFor="del-name">
+                <Input id="del-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+              </Field>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>{t("cancel")}</Button>
             <Button
               variant="destructive"
-              disabled={pending || !counts || typed.trim() !== name.trim()}
+              disabled={pending || !counts || blocked || typed.trim() !== name.trim()}
               onClick={() =>
                 run(() => deleteCompanyAction(id, typed), {
                   success: false,

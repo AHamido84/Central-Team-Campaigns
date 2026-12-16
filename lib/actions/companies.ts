@@ -5,7 +5,7 @@ import { authorize } from "@/lib/auth/session";
 import { insert, update, getById, getAll, softDelete } from "@/lib/sheets";
 import { AdAccountInput, CompanyInput, PlatformInput } from "@/types/forms";
 import type { AdAccount, Company, Platform } from "@/types/entities";
-import { companyDataCounts, deleteCompanyCascade } from "@/lib/companies/delete";
+import { blockingData, companyDataCounts, deleteCompanyCascade } from "@/lib/companies/delete";
 import { toError, type ActionResult } from "./result";
 
 export async function createCompany(input: unknown): Promise<ActionResult<Company>> {
@@ -117,8 +117,8 @@ export async function companyDataAction(id: string): Promise<ActionResult<Record
 }
 
 /**
- * Deletes an archived company with its campaigns, results, accounts, creatives,
- * budgets, tokens and CRM customers. The admin types the company name to confirm.
+ * Deletes an archived company that has no campaigns, results or other work data.
+ * Its setup (ad accounts, tokens, Monday links) goes with it. The admin types the name to confirm.
  */
 export async function deleteCompanyAction(id: string, confirmName: string): Promise<ActionResult<Record<string, number>>> {
   try {
@@ -128,6 +128,7 @@ export async function deleteCompanyAction(id: string, confirmName: string): Prom
     if (company.status !== "archived") return { ok: false, error: "archiveFirst" };
     const names = [company.name_ar, company.name_en].map((n) => n.trim()).filter(Boolean);
     if (!names.includes(confirmName.trim())) return { ok: false, error: "nameMismatch" };
+    if (blockingData(await companyDataCounts(id)).length) return { ok: false, error: "companyHasData" };
     const removed = await deleteCompanyCascade(id, user.email);
     await logActivity(user.email, "delete", "Company", id, { name: company.name_ar, removed });
     revalidatePath("/", "layout");
