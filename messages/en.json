@@ -166,7 +166,7 @@
     "selfDelete": "You can't remove your own account.",
     "lastAdmin": "At least one Admin must remain.",
     "envAdminPassword": "This is the emergency account from the server settings. Change ADMIN_PASSWORD in Vercel.",
-    "notConfigured": "The connection token is not set yet (META_ACCESS_TOKEN in Vercel).",
+    "notConfigured": "This company has no platform token yet. An Admin adds it from the company page → Ad accounts.",
     "badToken": "Meta rejected the token: expired or invalid. Create a new System User token. ({files})",
     "rateLimit": "Meta asked us to slow down (rate limit). The next sync will try again.",
     "noAccess": "The token has no access to this account. Assign the account to the System User in Business Manager. ({files})",
@@ -177,7 +177,9 @@
     "rangeTooLong": "Period too long. The limit is 400 days at a time.",
     "missingAccountId": "Add the ad account ID (act_...) on the company page first.",
     "unexpected": "Unexpected error during sync. Check the Vercel logs.",
-    "alreadyRunning": "Another sync is running."
+    "alreadyRunning": "Another sync is running.",
+    "badTokenFormat": "The token format looks wrong. Copy all of it with no spaces.",
+    "secretsKeyMissing": "The encryption key is not set. Add SECRETS_KEY (or AUTH_SECRET) in Vercel."
   },
   "status": {
     "active": "Active",
@@ -1022,9 +1024,9 @@
         "title": "APP_URL",
         "fix": "Not set. Use the site address, like https://central-team-campaigns.vercel.app, so PDFs work."
       },
-      "metaToken": {
-        "title": "META_ACCESS_TOKEN (optional)",
-        "fix": "Not set. Automatic Meta sync is off without it; file upload still works. See the Meta sync guide in the README."
+      "secretsKey": {
+        "title": "Token encryption key",
+        "fix": "Neither SECRETS_KEY nor AUTH_SECRET is 16+ characters, so platform tokens can't be saved. Add a long random SECRETS_KEY in Vercel and don't change it after saving tokens."
       },
       "cronSecret": {
         "title": "CRON_SECRET (optional)",
@@ -1044,12 +1046,10 @@
   "sync": {
     "subtitle": "Campaign results are pulled from the platforms every 3 hours, or with one click",
     "providerTitle": "{name} connection",
-    "configured": "Token set",
-    "notConfigured": "Token not set",
+    "notConfigured": "No company has a token",
     "running": "Running",
     "lastSync": "Last sync",
     "scheduleNote": "Automatic every 3 hours (Riyadh time). Each sync pulls the last 7 days again because Meta keeps adjusting recent days.",
-    "tokenHelp": "Add {keys} in Vercel → Settings → Environment Variables, then redeploy. Steps are in the README.",
     "cronHelp": "CRON_SECRET is not set, so scheduled sync is off. Sync now still works.",
     "test": "Test connection",
     "testOk": "Connection works",
@@ -1109,6 +1109,45 @@
     "gapsTitle": "The sheet needs a structure update",
     "gapsBody": "This version adds tabs and columns. The update only adds them and changes no data.",
     "gapsFix": "Update sheet structure",
-    "gapsFixed": "Sheet structure updated"
+    "gapsFixed": "Sheet structure updated",
+    "tokensCount": "Token set for {n} of {total} companies",
+    "token": "Token",
+    "accountsCol": "Accounts (synced/all)",
+    "noToken": "No token",
+    "tokenSet": "Set",
+    "tokenUnreadable": "Unreadable",
+    "accountsOf": "{enabled} / {total}",
+    "manageToken": "Manage token",
+    "open": "Open"
+  },
+  "tokens": {
+    "title": "{name} token for this company",
+    "none": "Not set",
+    "set": "Set",
+    "unreadable": "Unreadable",
+    "noneBody": "Add this company's System User token so its ad accounts sync automatically.",
+    "updated": "Last changed {at} by {by}",
+    "unreadableBody": "The saved token can't be decrypted (the encryption key in Vercel probably changed). Add it again.",
+    "adminOnly": "Only an Admin can add or change the token.",
+    "add": "Add token",
+    "replace": "Replace token",
+    "dialogTitle": "{name} token",
+    "dialogBody": "Paste this company's System User token. We test it with Meta before saving; it is stored encrypted and only its last 4 characters are shown afterwards.",
+    "token": "Token",
+    "tokenHint": "Business Settings → System users → Generate new token",
+    "encrypted": "Stored encrypted (AES-256-GCM) and never sent to the browser.",
+    "cancel": "Cancel",
+    "checking": "Testing…",
+    "checkAndSave": "Test and save",
+    "saved": "Token saved ({name}, {n} ad accounts)",
+    "test": "Test connection",
+    "testOk": "Connection works",
+    "testResult": "Connected as {name}, sees {n} ad accounts:",
+    "linked": "Linked",
+    "notLinked": "Not linked",
+    "linkHelp": "To sync an unlinked account, add it below with the same account id (act_…).",
+    "remove": "Remove token",
+    "removeConfirm": "Remove the token? This company's accounts stop syncing until you add a new one.",
+    "removed": "Token removed"
   }
 }

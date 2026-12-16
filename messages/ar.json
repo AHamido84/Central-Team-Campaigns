@@ -166,7 +166,7 @@
     "selfDelete": "لا يمكنك إزالة حسابك.",
     "lastAdmin": "يجب أن يبقى مدير نظام واحد على الأقل.",
     "envAdminPassword": "هذا حساب الطوارئ من إعدادات الخادم. غيّر ADMIN_PASSWORD من إعدادات Vercel.",
-    "notConfigured": "لم يُضبط مفتاح الربط بعد (META_ACCESS_TOKEN في Vercel).",
+    "notConfigured": "لا يوجد توكن للمنصة لهذه الشركة بعد. الأدمن يضيفه من صفحة الشركة ← الحسابات الإعلانية.",
     "badToken": "Meta رفضت المفتاح: منتهي أو غير صالح. أنشئ مفتاح System User جديدًا. ({files})",
     "rateLimit": "Meta طلبت التوقف مؤقتًا بسبب كثرة الطلبات. ستُعاد المحاولة في المزامنة التالية.",
     "noAccess": "المفتاح لا يملك صلاحية على هذا الحساب. أضف الحساب للـ System User في Business Manager. ({files})",
@@ -177,7 +177,9 @@
     "rangeTooLong": "الفترة طويلة جدًا. الحد 400 يوم في المرة.",
     "missingAccountId": "أضف رقم الحساب الإعلاني (act_...) أولًا من صفحة الشركة.",
     "unexpected": "حدث خطأ غير متوقع أثناء المزامنة. راجع سجلات Vercel.",
-    "alreadyRunning": "مزامنة أخرى تعمل الآن."
+    "alreadyRunning": "مزامنة أخرى تعمل الآن.",
+    "badTokenFormat": "شكل التوكن غير صحيح. انسخه كاملًا بدون مسافات.",
+    "secretsKeyMissing": "مفتاح التشفير غير مضبوط. أضف SECRETS_KEY (أو AUTH_SECRET) في Vercel."
   },
   "status": {
     "active": "نشطة",
@@ -1022,9 +1024,9 @@
         "title": "APP_URL",
         "fix": "غير مضبوط. ضع عنوان الموقع، مثل https://central-team-campaigns.vercel.app، حتى تعمل ملفات PDF."
       },
-      "metaToken": {
-        "title": "META_ACCESS_TOKEN (اختياري)",
-        "fix": "غير مضبوط. بدونه لا تعمل مزامنة Meta التلقائية، ويبقى رفع الملفات شغالًا. راجع دليل «مزامنة Meta» في README."
+      "secretsKey": {
+        "title": "مفتاح تشفير التوكنات",
+        "fix": "لا يوجد SECRETS_KEY ولا AUTH_SECRET بطول 16 حرفًا على الأقل، فلا يمكن حفظ توكنات المنصات. أضف SECRETS_KEY في Vercel (نص عشوائي طويل) ولا تغيّره بعد حفظ التوكنات."
       },
       "cronSecret": {
         "title": "CRON_SECRET (اختياري)",
@@ -1044,12 +1046,10 @@
   "sync": {
     "subtitle": "نتائج الحملات تُسحب من المنصات تلقائيًا كل 3 ساعات، أو بضغطة زر",
     "providerTitle": "ربط {name}",
-    "configured": "المفتاح مضبوط",
-    "notConfigured": "المفتاح غير مضبوط",
+    "notConfigured": "لا يوجد توكن لأي شركة",
     "running": "تعمل الآن",
     "lastSync": "آخر مزامنة",
     "scheduleNote": "تلقائيًا كل 3 ساعات بتوقيت الرياض، وكل مزامنة تعيد سحب آخر 7 أيام لأن Meta تعدّل أرقام الأيام الأخيرة.",
-    "tokenHelp": "أضف {keys} في Vercel ← Settings ← Environment Variables ثم أعد النشر. الخطوات في README.",
     "cronHelp": "CRON_SECRET غير مضبوط، فالمزامنة المجدولة متوقفة. زر «زامن الآن» يعمل.",
     "test": "اختبار الاتصال",
     "testOk": "الاتصال سليم",
@@ -1109,6 +1109,45 @@
     "gapsTitle": "الشيت يحتاج تحديث هيكله",
     "gapsBody": "النسخة الجديدة تضيف تبويبات وأعمدة. التحديث يضيفها فقط ولا يغيّر أي بيانات.",
     "gapsFix": "تحديث هيكل الشيت",
-    "gapsFixed": "تم تحديث هيكل الشيت"
+    "gapsFixed": "تم تحديث هيكل الشيت",
+    "tokensCount": "توكن مضبوط لـ {n} من {total} شركة",
+    "token": "التوكن",
+    "accountsCol": "الحسابات (مزامنة/الكل)",
+    "noToken": "لا يوجد توكن",
+    "tokenSet": "مضبوط",
+    "tokenUnreadable": "لا يمكن قراءته",
+    "accountsOf": "{enabled} / {total}",
+    "manageToken": "إدارة التوكن",
+    "open": "فتح"
+  },
+  "tokens": {
+    "title": "توكن {name} للشركة",
+    "none": "غير مضبوط",
+    "set": "مضبوط",
+    "unreadable": "لا يمكن قراءته",
+    "noneBody": "أضف توكن System User الخاص بهذه الشركة حتى تتم مزامنة حساباتها الإعلانية تلقائيًا.",
+    "updated": "آخر تعديل {at} بواسطة {by}",
+    "unreadableBody": "التوكن المحفوظ لا يمكن فك تشفيره (غالبًا تغيّر مفتاح التشفير في Vercel). أضفه من جديد.",
+    "adminOnly": "الأدمن فقط يقدر يضيف أو يغيّر التوكن.",
+    "add": "إضافة توكن",
+    "replace": "تغيير التوكن",
+    "dialogTitle": "توكن {name}",
+    "dialogBody": "الصق توكن System User لهذه الشركة. سنختبره مع Meta قبل الحفظ، ثم يُحفظ مشفّرًا ولن يظهر بعد ذلك إلا آخر 4 حروف.",
+    "token": "التوكن",
+    "tokenHint": "من Business Settings ← System users ← Generate new token",
+    "encrypted": "يُحفظ مشفّرًا (AES-256-GCM) ولا يُرسل للمتصفح أبدًا.",
+    "cancel": "إلغاء",
+    "checking": "جارٍ الاختبار…",
+    "checkAndSave": "اختبار وحفظ",
+    "saved": "تم حفظ التوكن ({name}، {n} حساب إعلاني)",
+    "test": "اختبار الاتصال",
+    "testOk": "الاتصال يعمل",
+    "testResult": "متصل باسم {name}، ويرى {n} حساب إعلاني:",
+    "linked": "مربوط",
+    "notLinked": "غير مربوط",
+    "linkHelp": "لمزامنة حساب غير مربوط، أضفه بالأسفل بنفس رقم الحساب (act_…).",
+    "remove": "حذف التوكن",
+    "removeConfirm": "حذف التوكن؟ ستتوقف مزامنة حسابات هذه الشركة حتى تضيف توكن جديد.",
+    "removed": "تم حذف التوكن"
   }
 }

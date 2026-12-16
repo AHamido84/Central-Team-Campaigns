@@ -306,6 +306,17 @@ export const IntegrationSchema = z.object({
   ...systemShape,
 });
 
+/** Platform tokens per company, encrypted (lib/crypto/secrets.ts). Never sent to the browser. */
+export const SecretSchema = z.object({
+  id: zStr,
+  company_id: zStr,
+  provider: zStr,
+  ciphertext: zStr,
+  hint: zStr, // ••••last4
+  updated_by: zStr,
+  ...systemShape,
+});
+
 /** One row per ad account per sync run that changed something, failed, or was started by hand. */
 export const SyncRunSchema = z.object({
   id: zStr,
@@ -330,3 +341,4 @@ export const SyncRunSchema = z.object({
 });
 export type Integration = z.infer<typeof IntegrationSchema>;
 export type SyncRun = z.infer<typeof SyncRunSchema>;
+export type Secret = z.infer<typeof SecretSchema>;

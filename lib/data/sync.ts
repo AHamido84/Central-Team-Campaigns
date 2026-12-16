@@ -1,6 +1,7 @@
 import "server-only";
 import { can, scopeToUser, type AuthUser } from "@/lib/auth/permissions";
 import { getAll, schemaGaps } from "@/lib/sheets";
+import { tokenStatuses } from "@/lib/sync/credentials";
 import { connectorFor, CONNECTORS } from "@/lib/sync/registry";
 import { defaultRange } from "@/lib/sync/service";
 
@@ -43,7 +44,7 @@ export async function syncPageData(user: AuthUser, locale: string) {
     getAll("Platforms"),
     getAll("SyncRuns").catch(() => []),
     getAll("Integrations").catch(() => []),
-    isAdmin ? schemaGaps(["AdAccounts", "Integrations", "SyncRuns"]).catch(() => []) : Promise.resolve([] as string[]),
+    isAdmin ? schemaGaps(["AdAccounts", "Integrations", "SyncRuns", "Secrets"]).catch(() => []) : Promise.resolve([] as string[]),
   ]);
   const cName = new Map(companies.map((c) => [c.id, locale === "en" && c.name_en ? c.name_en : c.name_ar || c.name_en]));
   const pName = new Map(platforms.map((p) => [p.id, p.name]));
@@ -96,13 +97,24 @@ export async function syncPageData(user: AuthUser, locale: string) {
       triggered_by: r.triggered_by,
     }));
 
+  const statuses = new Map(await Promise.all(CONNECTORS.map(async (c) => [c.key, await tokenStatuses(c.key)] as const)));
+  const companyRows = companies
+    .filter((c) => c.status !== "archived" && scoped.some((a) => a.company_id === c.id))
+    .map((c) => ({
+      id: c.id,
+      name: cName.get(c.id) ?? "",
+      accounts: rows.filter((a) => a.company_id === c.id && a.connector).length,
+      enabled: rows.filter((a) => a.company_id === c.id && a.connector && a.sync_enabled).length,
+      tokens: Object.fromEntries(CONNECTORS.map((k) => [k.key, statuses.get(k.key)?.find((s) => s.company_id === c.id) ?? null])),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
   const providers = CONNECTORS.map((c) => {
     const row = integrations.find((i) => i.provider === c.key);
     return {
       key: c.key,
       label: c.label,
-      envKeys: c.envKeys,
-      configured: c.isConfigured(),
+      companiesWithToken: companyRows.filter((x) => x.tokens[c.key]?.readable).length,
       last_sync_at: row?.last_sync_at ?? "",
       last_status: row?.last_status ?? "",
       last_error: row?.last_error ?? "",
@@ -110,7 +122,7 @@ export async function syncPageData(user: AuthUser, locale: string) {
     };
   });
 
-  return { accounts: rows, runs: recent, providers, isAdmin, gaps, defaultRange: defaultRange(), cronConfigured: (process.env.CRON_SECRET ?? "").length >= 16 };
+  return { accounts: rows, runs: recent, providers, companies: companyRows, isAdmin, gaps, defaultRange: defaultRange(), cronConfigured: (process.env.CRON_SECRET ?? "").length >= 16 };
 }
 
 export type SyncPageData = Awaited<ReturnType<typeof syncPageData>>;

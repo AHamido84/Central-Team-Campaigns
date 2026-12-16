@@ -7,6 +7,9 @@ import { scheduleWidgets } from "@/lib/data/schedule";
 import { CreativesSection } from "@/components/creatives/creatives-section";
 import { getLocale, getTranslations } from "next-intl/server";
 import { AdAccountsPanel } from "@/components/companies/ad-accounts-panel";
+import { PlatformTokenCard } from "@/components/companies/platform-token-card";
+import { CONNECTORS, connectorFor } from "@/lib/sync/registry";
+import { tokenStatuses } from "@/lib/sync/credentials";
 import { ArchiveCompanyButton } from "@/components/companies/archive-button";
 import { CompanyFormDialog } from "@/components/companies/company-form-dialog";
 import { CompanyLogo } from "@/components/companies/company-logo";
@@ -68,8 +71,28 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
     const [rows, options] = await Promise.all([listCampaignRows(user, { companyId: id }), campaignFormOptions(user, locale)]);
     body = <CampaignsTable rows={rows} options={options} canManage={can(user, "campaign:manage", id)} fixedCompanyId={id} defaultBuyer={user.role === "MediaBuyer" ? user.email : undefined} />;
   } else if (tab === "accounts") {
-    const [accounts, platforms] = await Promise.all([listAdAccounts(id), listPlatforms()]);
-    body = <AdAccountsPanel companyId={id} accounts={accounts} platforms={platforms.filter((p) => p.is_active)} canManage={can(user, "campaign:manage", id)} />;
+    const [accounts, platforms, statuses] = await Promise.all([
+      listAdAccounts(id),
+      listPlatforms(),
+      Promise.all(CONNECTORS.map(async (c) => ({ c, status: (await tokenStatuses(c.key)).find((s) => s.company_id === id) ?? null }))),
+    ]);
+    const platformName = new Map(platforms.map((p) => [p.id, p.name]));
+    body = (
+      <div className="space-y-6">
+        {statuses.map(({ c, status }) => (
+          <PlatformTokenCard
+            key={c.key}
+            companyId={id}
+            provider={c.key}
+            label={c.label}
+            status={status}
+            canEdit={hasPermission(user, "settings:manage")}
+            linkedAccountIds={accounts.filter((a) => connectorFor(platformName.get(a.platform_id) ?? "")?.key === c.key).map((a) => a.external_account_id)}
+          />
+        ))}
+        <AdAccountsPanel companyId={id} accounts={accounts} platforms={platforms.filter((p) => p.is_active)} canManage={can(user, "campaign:manage", id)} />
+      </div>
+    );
   } else if (tab === "creatives") {
     body = <CreativesSection user={user} sp={sp} fixedCompanyId={id} />;
   } else if (tab === "schedule") {

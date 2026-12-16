@@ -35,6 +35,7 @@ export const TABLES = {
   ShareLinks: defineTable("ShareLinks", E.ShareLinkSchema),
   Integrations: defineTable("Integrations", E.IntegrationSchema),
   SyncRuns: defineTable("SyncRuns", E.SyncRunSchema),
+  Secrets: defineTable("Secrets", E.SecretSchema),
 } as const;
 
 export type Tables = typeof TABLES;

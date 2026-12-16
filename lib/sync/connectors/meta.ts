@@ -167,13 +167,8 @@ export function insightToRow(i: MetaInsight, line = 0): ImportRow {
   };
 }
 
-function token() {
-  return (process.env.META_ACCESS_TOKEN ?? "").trim();
-}
-
 /** Graph API GET that follows paging.next and turns Meta errors into ConnectorError keys. */
-async function graph<T>(path: string, params: Record<string, string> = {}, opts: { all?: boolean; max?: number } = {}): Promise<T[]> {
-  const t = token();
+async function graph<T>(t: string, path: string, params: Record<string, string> = {}, opts: { all?: boolean; max?: number } = {}): Promise<T[]> {
   if (!t) throw new ConnectorError("notConfigured");
   const qs = new URLSearchParams({ ...params, access_token: t });
   let url: string | null = `${BASE}/${META_API_VERSION}/${path}?${qs}`;
@@ -210,12 +205,10 @@ export const metaConnector: Connector = {
   key: "meta",
   label: "Meta",
   platforms: ["meta", "facebook", "instagram"],
-  envKeys: ["META_ACCESS_TOKEN"],
-  isConfigured: () => token().length > 20,
-
-  async testConnection() {
-    const [me] = await graph<{ id: string; name: string }>("me", { fields: "id,name" });
+  async testConnection(token) {
+    const [me] = await graph<{ id: string; name: string }>(token, "me", { fields: "id,name" });
     const accounts = await graph<{ id: string; name: string; currency: string; timezone_name: string }>(
+      token,
       "me/adaccounts",
       { fields: "id,name,currency,timezone_name", limit: "200" },
       { all: true, max: 10 },
@@ -223,10 +216,11 @@ export const metaConnector: Connector = {
     return { name: me?.name ?? "", accounts: accounts.map((a) => ({ id: a.id, name: a.name, currency: a.currency, timezone: a.timezone_name })) };
   },
 
-  async listCampaigns(accountId) {
+  async listCampaigns(token, accountId) {
     const id = normalizeAccountId(accountId);
     if (!id) throw new ConnectorError("accountNotFound");
     const rows = await graph<{ id: string; name: string; objective?: string; effective_status?: string; daily_budget?: string; lifetime_budget?: string; start_time?: string; stop_time?: string }>(
+      token,
       `${id}/campaigns`,
       { fields: "id,name,objective,effective_status,daily_budget,lifetime_budget,start_time,stop_time", limit: "200" },
       { all: true, max: 50 },
@@ -248,10 +242,11 @@ export const metaConnector: Connector = {
     });
   },
 
-  async fetchDaily(accountId, range: FetchRange) {
+  async fetchDaily(token, accountId, range: FetchRange) {
     const id = normalizeAccountId(accountId);
     if (!id) throw new ConnectorError("accountNotFound");
     const rows = await graph<MetaInsight>(
+      token,
       `${id}/insights`,
       {
         level: "ad",

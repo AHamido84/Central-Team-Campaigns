@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, DatabaseZap, PlugZap, RefreshCw, XCircle } from "lucide-react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { setAccountSyncAction, syncNowAction, testConnectionAction, upgradeSheetAction, type SyncSummary } from "@/lib/actions/sync";
@@ -36,15 +37,13 @@ function summaryText(t: ReturnType<typeof useTranslations>, s: SyncSummary, loca
   return t("done", { accounts: s.results.length, inserted: sum("inserted"), updated: sum("updated"), unchanged: sum("unchanged"), failed });
 }
 
-export function SyncPanel({ accounts, runs, providers, isAdmin, gaps, defaultRange, cronConfigured }: SyncPageData) {
+export function SyncPanel({ accounts, runs, providers, companies, isAdmin, gaps, defaultRange, cronConfigured }: SyncPageData) {
   const t = useTranslations("sync");
   const locale = useLocale();
   const time = useTime();
   const errorText = useErrorText();
   const { pending, run } = useAction();
   const [range, setRange] = useState(defaultRange);
-  const [test, setTest] = useState<{ name: string; accounts: { id: string; name: string; currency: string; timezone: string }[] } | null>(null);
-  const linked = new Set(accounts.map((a) => a.external_account_id.replace(/^act_/i, "")));
   const syncable = accounts.filter((a) => a.connector);
 
   const syncNow = (opts: { accountIds?: string[]; backfill?: boolean }) =>
@@ -83,8 +82,8 @@ export function SyncPanel({ accounts, runs, providers, isAdmin, gaps, defaultRan
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-semibold">{t("providerTitle", { name: p.label })}</p>
-                {p.configured ? (
-                  <Badge variant="success"><CheckCircle2 className="size-3" />{t("configured")}</Badge>
+                {p.companiesWithToken > 0 ? (
+                  <Badge variant="success"><CheckCircle2 className="size-3" />{t("tokensCount", { n: p.companiesWithToken, total: companies.length })}</Badge>
                 ) : (
                   <Badge variant="destructive"><XCircle className="size-3" />{t("notConfigured")}</Badge>
                 )}
@@ -94,7 +93,6 @@ export function SyncPanel({ accounts, runs, providers, isAdmin, gaps, defaultRan
                 {t("lastSync")}: <span className="num">{time(p.last_sync_at)}</span> {p.last_status && <StatusBadge status={p.last_status} />}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">{t("scheduleNote")}</p>
-              {!p.configured && isAdmin && <p className="mt-2 text-sm text-warning">{t("tokenHelp", { keys: p.envKeys.join(", ") })}</p>}
               {isAdmin && !cronConfigured && <p className="mt-2 text-sm text-warning">{t("cronHelp")}</p>}
               {p.last_error &&
                 p.last_error.split(" | ").map((item) => {
@@ -106,33 +104,69 @@ export function SyncPanel({ accounts, runs, providers, isAdmin, gaps, defaultRan
                   );
                 })}
             </div>
-            <div className="flex flex-wrap gap-2">
-              {isAdmin && (
-                <Button variant="outline" disabled={pending || !p.configured} onClick={() => run(() => testConnectionAction(p.key), { success: t("testOk"), onSuccess: setTest })}>
-                  {t("test")}
-                </Button>
-              )}
-              <Button disabled={pending || !p.configured} onClick={() => syncNow({})}>
-                <RefreshCw className={pending ? "animate-spin" : ""} />
-                {pending ? t("syncing") : t("syncNow")}
-              </Button>
-            </div>
+            <Button disabled={pending || p.companiesWithToken === 0} onClick={() => syncNow({})}>
+              <RefreshCw className={pending ? "animate-spin" : ""} />
+              {pending ? t("syncing") : t("syncNow")}
+            </Button>
           </div>
 
-          {test && (
-            <div className="mt-4 rounded-lg bg-muted/50 p-4 text-sm">
-              <p>{t("testResult", { name: test.name, n: test.accounts.length })}</p>
-              <ul className="mt-2 space-y-1">
-                {test.accounts.map((a) => (
-                  <li key={a.id} className="flex flex-wrap items-center gap-2">
-                    <span className="num" dir="ltr">{a.id}</span>
-                    <span>{a.name}</span>
-                    <span className="num text-xs text-muted-foreground" dir="ltr">{a.currency} · {a.timezone}</span>
-                    {linked.has(a.id.replace(/^act_/i, "")) ? <Badge variant="success">{t("linked")}</Badge> : <Badge variant="muted">{t("notLinked")}</Badge>}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-xs text-muted-foreground">{t("linkHelp")}</p>
+          {companies.length > 0 && (
+            <div className="mt-4 overflow-x-auto">
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>{t("company")}</TH>
+                    <TH>{t("token")}</TH>
+                    <TH>{t("accountsCol")}</TH>
+                    <TH />
+                  </TR>
+                </THead>
+                <TBody>
+                  {companies.map((c) => {
+                    const tok = c.tokens[p.key];
+                    return (
+                      <TR key={c.id}>
+                        <TD className="font-medium">{c.name}</TD>
+                        <TD>
+                          {!tok ? (
+                            <Badge variant="muted">{t("noToken")}</Badge>
+                          ) : tok.readable ? (
+                            <span className="flex items-center gap-2">
+                              <Badge variant="success">{t("tokenSet")}</Badge>
+                              <span className="num text-xs text-muted-foreground" dir="ltr">{tok.hint}</span>
+                            </span>
+                          ) : (
+                            <Badge variant="destructive">{t("tokenUnreadable")}</Badge>
+                          )}
+                        </TD>
+                        <TD className="num">{t("accountsOf", { enabled: c.enabled, total: c.accounts })}</TD>
+                        <TD>
+                          <div className="flex justify-end gap-2">
+                            {isAdmin && tok?.readable && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={pending}
+                                onClick={() =>
+                                  run(() => testConnectionAction(p.key, c.id), {
+                                    success: false,
+                                    onSuccess: (r) => toast.success(t("testResult", { name: r.name, n: r.accounts.length })),
+                                  })
+                                }
+                              >
+                                {t("test")}
+                              </Button>
+                            )}
+                            <Button size="sm" variant="ghost" asChild>
+                              <Link href={`/companies/${c.id}?tab=accounts`}>{isAdmin ? t("manageToken") : t("open")}</Link>
+                            </Button>
+                          </div>
+                        </TD>
+                      </TR>
+                    );
+                  })}
+                </TBody>
+              </Table>
             </div>
           )}
         </Card>

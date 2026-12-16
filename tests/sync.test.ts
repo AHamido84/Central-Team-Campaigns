@@ -12,6 +12,8 @@ import { detectMapping } from "@/lib/import/transform";
 import { metaAdapter } from "@/lib/import/adapters/meta";
 import { insightToRow, metaConnector, metaError, normalizeAccountId, type MetaInsight } from "@/lib/sync/connectors/meta";
 import { chunkRange, runSync, validateRange } from "@/lib/sync/service";
+import { companyToken, removeCompanyToken, saveCompanyToken, tokenStatuses } from "@/lib/sync/credentials";
+import { decryptSecret, encryptSecret, maskSecret } from "@/lib/crypto/secrets";
 import type { AuthUser } from "@/lib/auth/permissions";
 
 const admin: AuthUser = { id: "u", email: "admin@x.com", name: "A", role: "Admin", company_ids: ["*"] };
@@ -46,6 +48,7 @@ function insight(over: Partial<MetaInsight> = {}): MetaInsight {
 }
 
 let insights: MetaInsight[] = [];
+const TOKEN = "EAAB" + "z".repeat(60) + "1234";
 
 beforeEach(async () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ads-sync-")), "db.json");
@@ -57,16 +60,16 @@ beforeEach(async () => {
   companyId = (await repo.insert("Companies", { name_ar: "ش", currency: "SAR" }, "t")).id;
   accountId = (await repo.insert("AdAccounts", { company_id: companyId, platform_id: platformId, account_name: "Main", external_account_id: "act_123", sync_enabled: true }, "t")).id;
   insights = [insight(), insight({ date_start: "2026-12-02", spend: "80" })];
-  process.env.META_ACCESS_TOKEN = "x".repeat(40);
+  process.env.AUTH_SECRET = "test-secret-".repeat(4);
+  await saveCompanyToken("meta", companyId, TOKEN, "admin@x.com");
   vi.spyOn(metaConnector, "listCampaigns").mockImplementation(async () => [
     { externalId: "c1", name: "Lead Gen Dec", objective: "Leads", status: "paused", budgetType: "daily", budget: 250, startDate: "2026-11-30" },
   ]);
-  vi.spyOn(metaConnector, "fetchDaily").mockImplementation(async (_id, r) => insights.filter((i) => i.date_start >= r.since && i.date_start <= r.until).map((i) => insightToRow(i)));
+  vi.spyOn(metaConnector, "fetchDaily").mockImplementation(async (_token, _id, r) => insights.filter((i) => i.date_start >= r.since && i.date_start <= r.until).map((i) => insightToRow(i)));
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  delete process.env.META_ACCESS_TOKEN;
 });
 
 const range = { since: "2026-12-01", until: "2026-12-07" };
@@ -171,5 +174,50 @@ describe("runSync", () => {
     const [run] = await repo.getAll("SyncRuns");
     expect(run.status).toBe("failed");
     expect((await repo.getAll("Integrations"))[0]).toMatchObject({ last_status: "failed", running_since: "" });
+  });
+
+  it("uses each company's own token, and a company without one fails without stopping the others", async () => {
+    const other = (await repo.insert("Companies", { name_ar: "ب", currency: "SAR" }, "t")).id;
+    await repo.insert("AdAccounts", { company_id: other, platform_id: platformId, account_name: "Other", external_account_id: "act_999", sync_enabled: true }, "t");
+    const seen: string[] = [];
+    vi.spyOn(metaConnector, "fetchDaily").mockImplementation(async (token, id) => {
+      seen.push(`${id}:${token.slice(-4)}`);
+      return [];
+    });
+    const out = await runSync({ trigger: "schedule", actor: "s", range });
+    expect(seen).toEqual(["act_123:1234"]);
+    const failed = out.results.find((r) => r.accountName === "Other")!;
+    expect(failed).toMatchObject({ status: "failed" });
+    expect(failed.error).toMatch(/^notConfigured/);
+    expect(out.results.find((r) => r.accountName === "Main")).toMatchObject({ status: "success" });
+  });
+});
+
+describe("company tokens", () => {
+  it("encrypts with AES-GCM and never stores the plain token", async () => {
+    const enc = encryptSecret("hello-token-value");
+    expect(enc.startsWith("v1:")).toBe(true);
+    expect(enc).not.toContain("hello");
+    expect(decryptSecret(enc)).toBe("hello-token-value");
+    expect(decryptSecret(enc.slice(0, -2) + "xx")).toBe("");
+    expect(maskSecret("abcdefgh1234")).toMatch(/1234$/);
+
+    const [row] = await repo.getAll("Secrets");
+    expect(row.ciphertext).not.toContain(TOKEN.slice(4, 20));
+    expect(await companyToken("meta", companyId)).toBe(TOKEN);
+    const [st] = await tokenStatuses("meta");
+    expect(st).toMatchObject({ company_id: companyId, readable: true, updated_by: "admin@x.com" });
+    expect(JSON.stringify(st)).not.toContain(TOKEN);
+  });
+
+  it("can't read tokens after the key changes, and removing one stops the sync", async () => {
+    process.env.AUTH_SECRET = "another-secret-".repeat(3);
+    expect((await tokenStatuses("meta"))[0].readable).toBe(false);
+    expect(await companyToken("meta", companyId)).toBe("");
+    process.env.AUTH_SECRET = "test-secret-".repeat(4);
+    await removeCompanyToken("meta", companyId, "admin@x.com");
+    expect(await tokenStatuses("meta")).toHaveLength(0);
+    const out = await runSync({ trigger: "manual", actor: "a", range });
+    expect(out.results[0].error).toMatch(/^notConfigured/);
   });
 });

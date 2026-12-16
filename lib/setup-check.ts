@@ -49,7 +49,7 @@ export async function runSetupCheck(): Promise<{ checks: Check[]; serviceEmail: 
     add("sheetAccess", "fail", "skipped");
   }
   add("appUrl", process.env.APP_URL?.startsWith("https://") ? "ok" : "warn");
-  add("metaToken", (process.env.META_ACCESS_TOKEN ?? "").trim().length > 20 ? "ok" : "warn");
+  add("secretsKey", (process.env.SECRETS_KEY || process.env.AUTH_SECRET || "").length >= 16 ? "ok" : "warn");
   add("cronSecret", (process.env.CRON_SECRET ?? "").length >= 16 ? "ok" : "warn");
   return { checks, serviceEmail: g.email, ok: checks.every((c) => c.state !== "fail") };
 }

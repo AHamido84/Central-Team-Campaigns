@@ -39,12 +39,9 @@ export interface Connector {
   label: string;
   /** Platform names (Platforms tab) it serves, lower case. */
   platforms: string[];
-  /** Environment variables it needs. */
-  envKeys: string[];
-  isConfigured(): boolean;
   /** Who the token belongs to and which ad accounts it can read. */
-  testConnection(): Promise<{ name: string; accounts: { id: string; name: string; currency: string; timezone: string }[] }>;
-  listCampaigns(accountId: string): Promise<RemoteCampaign[]>;
+  testConnection(token: string): Promise<{ name: string; accounts: { id: string; name: string; currency: string; timezone: string }[] }>;
+  listCampaigns(token: string, accountId: string): Promise<RemoteCampaign[]>;
   /** Daily rows at ad level, in the same shape the file import uses. */
-  fetchDaily(accountId: string, range: FetchRange): Promise<ImportRow[]>;
+  fetchDaily(token: string, accountId: string, range: FetchRange): Promise<ImportRow[]>;
 }
