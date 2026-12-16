@@ -175,6 +175,8 @@ export async function softDelete<T extends TableName>(table: T, id: string, acto
 export interface UpsertResult<T extends TableName> {
   inserted: RowOf<T>[];
   updated: { row: RowOf<T>; previous: Record<string, Cell> }[];
+  /** Rows that matched an existing row with the same values in `compare` (left untouched). */
+  unchanged: number;
 }
 
 /**
@@ -187,6 +189,7 @@ export async function upsertMany<T extends TableName>(
   keyField: keyof RowOf<T> & string,
   rows: Patch<T>[],
   actor: string,
+  opts: { compare?: string[] } = {},
 ): Promise<UpsertResult<T>> {
   return withLock("__writes__", async () => {
     const backend = await getBackend();
@@ -205,7 +208,17 @@ export async function upsertMany<T extends TableName>(
     const ts = nowIso();
     const appends: Cell[][] = [];
     const updates: RowUpdate[] = [];
-    const result: UpsertResult<T> = { inserted: [], updated: [] };
+    const result: UpsertResult<T> = { inserted: [], updated: [], unchanged: 0 };
+    const compareIdx = (opts.compare ?? []).map((f) => data.headers.indexOf(f)).filter((i) => i >= 0);
+    const deletedIdx = data.headers.indexOf("is_deleted");
+    const same = (a: Cell | undefined, b: Cell | undefined) => {
+      const x = a ?? "";
+      const y = b ?? "";
+      if (String(x) === String(y)) return true;
+      const nx = Number(x);
+      const ny = Number(y);
+      return x !== "" && y !== "" && Number.isFinite(nx) && Number.isFinite(ny) && Math.abs(nx - ny) < 1e-9;
+    };
 
     for (const [key, r] of unique) {
       const idx = existing.get(key);
@@ -217,6 +230,11 @@ export async function upsertMany<T extends TableName>(
         const previous = fromRow(data.headers, data.rows[idx]);
         const merged = { ...previous, ...r, id: previous.id, created_at: previous.created_at, created_by: previous.created_by, updated_at: ts, is_deleted: false };
         const values = toRow(data.headers, merged, data.rows[idx]);
+        const wasDeleted = deletedIdx >= 0 && String(data.rows[idx][deletedIdx] ?? "").toLowerCase() === "true";
+        if (compareIdx.length && !wasDeleted && compareIdx.every((i) => same(values[i], data.rows[idx][i]))) {
+          result.unchanged++;
+          continue;
+        }
         updates.push({ tab: table, rowNumber: idx + 2, values });
         result.updated.push({ row: TABLES[table].schema.parse(merged) as RowOf<T>, previous });
       }
@@ -260,4 +278,21 @@ export async function flushWrites() {
     await flush();
   }
   await withLock("__writes__", async () => undefined);
+}
+
+/** Tabs and columns the code expects but the sheet does not have yet (fixed by "Update sheet structure"). */
+export async function schemaGaps(tables: TableName[]): Promise<string[]> {
+  const backend = await getBackend();
+  const tabs = new Set(await backend.listTabs());
+  const gaps: string[] = [];
+  for (const t of tables) {
+    if (!tabs.has(t)) {
+      gaps.push(t);
+      continue;
+    }
+    const { headers } = await readTabCached(t);
+    const missing = TABLES[t].columns.filter((c) => !headers.includes(c));
+    if (missing.length) gaps.push(`${t}: ${missing.join(", ")}`);
+  }
+  return gaps;
 }

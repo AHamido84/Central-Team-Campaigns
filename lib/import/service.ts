@@ -164,6 +164,8 @@ export interface CommitResult {
   inserted: number;
   updated: number;
   skipped: number;
+  /** Rows already up to date (API sync only). */
+  unchanged?: number;
   campaignsCreated: number;
   adSetsCreated: number;
 }
@@ -172,7 +174,49 @@ export async function commitImport(
   p: ImportPayload & { resolutions: Record<string, CampaignResolution>; saveMapping: boolean },
   user: AuthUser,
 ): Promise<CommitResult> {
-  const { rows, ignored, campaigns } = await loadContext(p);
+  const { rows, ignored } = await loadContext(p);
+  const res = await writeResultRows(
+    { companyId: p.companyId, platformId: p.platformId, label: p.fileName, source: "import", actor: user.email, mediaBuyer: user.role === "MediaBuyer" ? user.email : "" },
+    rows,
+    { ignored, resolutions: p.resolutions },
+  );
+  if (p.saveMapping) await saveColumnMapping(p.platformId, p.mapping, user.email);
+  return res;
+}
+
+/** Extra details for campaigns created by a write (e.g. objective and budget from an API). */
+export type CampaignDefaults = (r: ImportRow) => Partial<Campaign>;
+
+export interface WriteContext {
+  companyId: string;
+  platformId: string;
+  /** Shown in the import history (file name, or "Meta API sync"). */
+  label: string;
+  source: DailyResult["source"];
+  actor: string;
+  mediaBuyer: string;
+}
+
+/**
+ * Writes cleaned rows into DailyResults: links or creates campaigns, ad sets
+ * and creatives, upserts by row_key and records an ImportBatch with the
+ * previous values so it can be rolled back. Used by file imports and by the
+ * platform API sync.
+ */
+export async function writeResultRows(
+  ctx: WriteContext,
+  rows: ImportRow[],
+  opts: {
+    ignored?: number;
+    resolutions?: Record<string, CampaignResolution>;
+    campaignDefaults?: CampaignDefaults;
+    /** Leave rows whose numbers did not change alone, and record no batch when nothing changed (API sync). */
+    skipUnchanged?: boolean;
+  } = {},
+): Promise<CommitResult> {
+  const ignored = opts.ignored ?? 0;
+  const resolutions = opts.resolutions ?? {};
+  const campaigns = (await getAll("Campaigns")).filter((c) => c.company_id === ctx.companyId && c.platform_id === ctx.platformId);
   const valid = rows.filter(isValid);
   const unique = new Map<string, ImportRow>();
   for (const r of valid) unique.set(dedupeKey(r), r);
@@ -192,7 +236,7 @@ export async function commitImport(
       byKey.set(k, m.id);
       continue;
     }
-    const res = p.resolutions[k] ?? { mode: "create" };
+    const res = resolutions[k] ?? { mode: "create" };
     if (res.mode === "link") {
       const target = campaigns.find((c) => c.id === res.campaignId);
       if (!target) throw new ImportError("badLink");
@@ -205,19 +249,20 @@ export async function commitImport(
       const first = rs[0];
       const dates = rs.map((r) => r.date).sort();
       return {
-        company_id: p.companyId,
-        platform_id: p.platformId,
+        company_id: ctx.companyId,
+        platform_id: ctx.platformId,
         name: first.campaign_name || first.campaign_external_id,
         external_campaign_id: first.campaign_external_id,
         objective: guessObjective(first.result_type),
         start_date: dates[0],
         budget_type: "daily" as const,
         status: "active" as const,
-        media_buyer: user.role === "MediaBuyer" ? user.email : "",
-        notes: `Auto-created from import: ${p.fileName}`,
+        media_buyer: ctx.mediaBuyer,
+        notes: `Auto-created from import: ${ctx.label}`,
+        ...(opts.campaignDefaults?.(first) ?? {}),
       };
     }),
-    user.email,
+    ctx.actor,
   );
   [...toCreate.keys()].forEach((k, i) => byKey.set(k, created[i].id));
 
@@ -228,14 +273,14 @@ export async function commitImport(
     if (!r.adset_name && !r.adset_external_id) return "";
     const found = findAdSet(adsets, campaignId, r);
     if (found) return found.id;
-    const a = { id: newId(), campaign_id: campaignId, company_id: p.companyId, name: r.adset_name || r.adset_external_id, external_adset_id: r.adset_external_id, status: "active" as const };
+    const a = { id: newId(), campaign_id: campaignId, company_id: ctx.companyId, name: r.adset_name || r.adset_external_id, external_adset_id: r.adset_external_id, status: "active" as const };
     adsets.push(a);
     newAdSets.push(a);
     return a.id;
   };
 
   /* 3. Creatives: link by Meta ad id, else by ad name = creative title. */
-  const creatives = (await getAll("Creatives")).filter((c) => c.company_id === p.companyId);
+  const creatives = (await getAll("Creatives")).filter((c) => c.company_id === ctx.companyId);
   const creativeFor = (r: ImportRow) =>
     (r.ad_external_id && creatives.find((c) => c.external_ad_id === r.ad_external_id)?.id) ||
     (r.ad_name && creatives.find((c) => normalizeName(c.title) === normalizeName(r.ad_name))?.id) ||
@@ -247,28 +292,35 @@ export async function commitImport(
     const adset_id = adsetIdFor(campaign_id, r);
     const derived = rowDerived(r);
     const out: Partial<DailyResult> = {
-      row_key: rowKey({ date: r.date, company_id: p.companyId, platform_id: p.platformId, campaign_id, adset_id, ad_name: r.ad_name }),
+      row_key: rowKey({ date: r.date, company_id: ctx.companyId, platform_id: ctx.platformId, campaign_id, adset_id, ad_name: r.ad_name }),
       date: r.date,
-      company_id: p.companyId,
-      platform_id: p.platformId,
+      company_id: ctx.companyId,
+      platform_id: ctx.platformId,
       campaign_id,
       adset_id,
       ad_name: r.ad_name,
       creative_id: creativeFor(r),
       result_type: r.result_type,
       import_batch_id: batchId,
-      source: "import",
+      source: ctx.source,
       ...derived,
     };
+    // Keep a creative linked by hand when this row can't find one itself.
+    if (!out.creative_id) delete out.creative_id;
     for (const f of ["spend", "impressions", "reach", "clicks", "link_clicks", "results", "leads", "messages", "purchases", "purchase_value", "video_views", "video_3s_views", "thruplay", "engagement"] as const) {
       out[f] = r[f];
     }
     return out;
   });
-  if (newAdSets.length) await bulkInsert("AdSets", newAdSets, user.email);
+  if (newAdSets.length) await bulkInsert("AdSets", newAdSets, ctx.actor);
 
   /* 4. Upsert: same key = update, new key = insert. Never duplicates. */
-  const res = await upsertMany("DailyResults", "row_key", results, user.email);
+  const res = await upsertMany("DailyResults", "row_key", results, ctx.actor, opts.skipUnchanged ? { compare: COMPARE_FIELDS } : {});
+  const dates = [...unique.values()].map((r) => r.date).sort();
+  const skipped = rows.length - valid.length + ignored + (valid.length - unique.size);
+  if (opts.skipUnchanged && !res.inserted.length && !res.updated.length) {
+    return { batchId: "", inserted: 0, updated: 0, skipped, unchanged: res.unchanged, campaignsCreated: created.length, adSetsCreated: newAdSets.length };
+  }
 
   /* 5. Remember what changed so the whole batch can be rolled back. */
   await bulkInsert(
@@ -277,35 +329,37 @@ export async function commitImport(
       ...res.inserted.map((r) => ({ batch_id: batchId, result_id: r.id, action: "inserted" as const, previous_values: "" })),
       ...res.updated.map((u) => ({ batch_id: batchId, result_id: u.row.id, action: "updated" as const, previous_values: JSON.stringify(u.previous) })),
     ],
-    user.email,
+    ctx.actor,
   );
 
-  const dates = [...unique.values()].map((r) => r.date).sort();
-  const skipped = rows.length - valid.length + ignored + (valid.length - unique.size);
   await insert(
     "ImportBatches",
     {
       id: batchId,
-      file_name: p.fileName,
-      platform_id: p.platformId,
-      company_id: p.companyId,
+      file_name: ctx.label,
+      platform_id: ctx.platformId,
+      company_id: ctx.companyId,
       date_from: dates[0],
       date_to: dates[dates.length - 1],
       rows_total: rows.length + ignored,
       rows_inserted: res.inserted.length,
       rows_updated: res.updated.length,
       rows_skipped: skipped,
-      imported_by: user.email,
+      imported_by: ctx.actor,
       imported_at: nowIso(),
       status: "completed",
     },
-    user.email,
+    ctx.actor,
   );
 
-  if (p.saveMapping) await saveColumnMapping(p.platformId, p.mapping, user.email);
-
-  return { batchId, inserted: res.inserted.length, updated: res.updated.length, skipped, campaignsCreated: created.length, adSetsCreated: newAdSets.length };
+  return { batchId, inserted: res.inserted.length, updated: res.updated.length, skipped, unchanged: res.unchanged, campaignsCreated: created.length, adSetsCreated: newAdSets.length };
 }
+
+/** Columns compared to decide whether a synced row really changed. */
+const COMPARE_FIELDS = [
+  "campaign_id", "adset_id", "ad_name", "result_type", "spend", "impressions", "reach", "frequency", "clicks", "link_clicks", "ctr", "cpc", "cpm",
+  "results", "cost_per_result", "leads", "messages", "purchases", "purchase_value", "roas", "video_views", "video_3s_views", "thruplay", "engagement",
+];
 
 export async function saveColumnMapping(platformId: string, mapping: ColumnMapping, actor: string) {
   const existing = (await getAll("ColumnMappings")).filter((m) => m.platform_id === platformId);

@@ -39,7 +39,8 @@ export async function runSetupCheck(): Promise<{ checks: Check[]; serviceEmail: 
       const tabs = await (await getBackend()).listTabs();
       add("sheetAccess", "ok");
       const missing = TABLE_NAMES.filter((t) => !tabs.includes(t));
-      add("tabs", missing.length ? "fail" : "ok", missing.join(", "));
+      // Tabs added by later versions are created from the app (Import ← Automatic sync), so they only warn.
+      add("tabs", missing.includes("Users") ? "fail" : missing.length ? "warn" : "ok", missing.join(", "));
     } catch (e) {
       console.error("[setup-check]", (e as Error).message);
       add("sheetAccess", "fail", reason(e));
@@ -48,5 +49,7 @@ export async function runSetupCheck(): Promise<{ checks: Check[]; serviceEmail: 
     add("sheetAccess", "fail", "skipped");
   }
   add("appUrl", process.env.APP_URL?.startsWith("https://") ? "ok" : "warn");
+  add("metaToken", (process.env.META_ACCESS_TOKEN ?? "").trim().length > 20 ? "ok" : "warn");
+  add("cronSecret", (process.env.CRON_SECRET ?? "").length >= 16 ? "ok" : "warn");
   return { checks, serviceEmail: g.email, ok: checks.every((c) => c.state !== "fail") };
 }

@@ -165,7 +165,19 @@
     "selfDemote": "You can't remove your own Admin role.",
     "selfDelete": "You can't remove your own account.",
     "lastAdmin": "At least one Admin must remain.",
-    "envAdminPassword": "This is the emergency account from the server settings. Change ADMIN_PASSWORD in Vercel."
+    "envAdminPassword": "This is the emergency account from the server settings. Change ADMIN_PASSWORD in Vercel.",
+    "notConfigured": "The connection token is not set yet (META_ACCESS_TOKEN in Vercel).",
+    "badToken": "Meta rejected the token: expired or invalid. Create a new System User token. ({files})",
+    "rateLimit": "Meta asked us to slow down (rate limit). The next sync will try again.",
+    "noAccess": "The token has no access to this account. Assign the account to the System User in Business Manager. ({files})",
+    "accountNotFound": "The ad account ID is wrong or does not exist. ({files})",
+    "apiError": "Meta error: {files}",
+    "network": "Could not reach Meta. Try again.",
+    "badRange": "Invalid period. The start must be before the end and not after today.",
+    "rangeTooLong": "Period too long. The limit is 400 days at a time.",
+    "missingAccountId": "Add the ad account ID (act_...) on the company page first.",
+    "unexpected": "Unexpected error during sync. Check the Vercel logs.",
+    "alreadyRunning": "Another sync is running."
   },
   "status": {
     "active": "Active",
@@ -332,6 +344,10 @@
       "mappings": {
         "title": "Column mapping templates",
         "body": "Columns saved from earlier Meta imports"
+      },
+      "integrations": {
+        "title": "Platform connections",
+        "body": "Automatic Meta results sync and the state of each ad account"
       }
     },
     "users": {
@@ -414,7 +430,8 @@
     "tabs": {
       "upload": "Upload file",
       "manual": "Manual entry",
-      "history": "Import history"
+      "history": "Import history",
+      "sync": "Automatic sync"
     },
     "steps": {
       "upload": "File",
@@ -999,11 +1016,19 @@
       },
       "tabs": {
         "title": "Sheet tabs",
-        "fix": "Missing tabs: {tabs}"
+        "fix": "Missing tabs: {tabs}. Sign in as Admin and open Import → Automatic sync → \"Update sheet structure\"."
       },
       "appUrl": {
         "title": "APP_URL",
         "fix": "Not set. Use the site address, like https://central-team-campaigns.vercel.app, so PDFs work."
+      },
+      "metaToken": {
+        "title": "META_ACCESS_TOKEN (optional)",
+        "fix": "Not set. Automatic Meta sync is off without it; file upload still works. See the Meta sync guide in the README."
+      },
+      "cronSecret": {
+        "title": "CRON_SECRET (optional)",
+        "fix": "Not set or shorter than 16 characters. Scheduled sync is off without it; the Sync now button still works."
       }
     },
     "reason": {
@@ -1015,5 +1040,75 @@
       "apiDisabled": "Google Sheets API isn't enabled in the Google Cloud project. Enable it in APIs & Services > Library.",
       "other": "The sheet couldn't be opened. Check the Vercel Logs for the reason."
     }
+  },
+  "sync": {
+    "subtitle": "Campaign results are pulled from the platforms every 3 hours, or with one click",
+    "providerTitle": "{name} connection",
+    "configured": "Token set",
+    "notConfigured": "Token not set",
+    "running": "Running",
+    "lastSync": "Last sync",
+    "scheduleNote": "Automatic every 3 hours (Riyadh time). Each sync pulls the last 7 days again because Meta keeps adjusting recent days.",
+    "tokenHelp": "Add {keys} in Vercel → Settings → Environment Variables, then redeploy. Steps are in the README.",
+    "cronHelp": "CRON_SECRET is not set, so scheduled sync is off. Sync now still works.",
+    "test": "Test connection",
+    "testOk": "Connection works",
+    "testResult": "The token belongs to \"{name}\" and can read {n} ad accounts:",
+    "linked": "Linked to a company",
+    "notLinked": "Not linked",
+    "linkHelp": "To link an account: open the company → Ad accounts and add it with its ID (act_...).",
+    "syncNow": "Sync now",
+    "syncOne": "Sync",
+    "syncing": "Syncing...",
+    "done": "Synced {accounts} accounts: {inserted} new rows, {updated} updated, {unchanged} unchanged, {failed} failed",
+    "busy": "A sync is already running. Try again in a few minutes.",
+    "nothingToSync": "No accounts have sync turned on. Turn it on in the table below.",
+    "remaining": "{n} accounts were left for lack of time. Press Sync now again.",
+    "accountsTitle": "Ad accounts",
+    "accountsBody": "Turn automatic sync on per account. Each account needs its platform ID (act_...).",
+    "account": "Account",
+    "company": "Company",
+    "autoSync": "Auto sync",
+    "lastRun": "Last run",
+    "on": "On",
+    "off": "Off",
+    "enabled": "Sync turned on",
+    "disabled": "Sync turned off",
+    "noConnector": "No automatic connection for this platform yet. Use file upload.",
+    "missingId": "Add the account ID on the company page",
+    "noAccounts": "No ad accounts",
+    "noAccountsBody": "Add ad accounts on each company page first.",
+    "backfillTitle": "Pull an earlier period",
+    "backfillBody": "The first time, pull older data (e.g. the last 90 days) for accounts with sync on. Existing rows are updated, never duplicated.",
+    "from": "From",
+    "to": "To",
+    "backfillRun": "Pull period",
+    "backfillNote": "Long periods can take a few minutes. Keep the page open.",
+    "runsTitle": "Sync log",
+    "runsBody": "Every sync that changed data, failed or was started by hand. Any batch can be rolled back from Import history.",
+    "noRuns": "No syncs yet.",
+    "at": "Time",
+    "trigger": "Type",
+    "range": "Period",
+    "inserted": "New",
+    "updated": "Updated",
+    "statusCol": "Status",
+    "triggers": {
+      "schedule": "Scheduled",
+      "manual": "Manual",
+      "backfill": "Backfill"
+    },
+    "status": {
+      "success": "Succeeded",
+      "failed": "Failed",
+      "partial": "Partly failed",
+      "running": "Running",
+      "idle": "No accounts",
+      "never": "Never run"
+    },
+    "gapsTitle": "The sheet needs a structure update",
+    "gapsBody": "This version adds tabs and columns. The update only adds them and changes no data.",
+    "gapsFix": "Update sheet structure",
+    "gapsFixed": "Sheet structure updated"
   }
 }

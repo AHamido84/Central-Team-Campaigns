@@ -11,6 +11,7 @@ export const PERMISSIONS = {
   "campaign:view": ["Admin", "Manager", "MediaBuyer", "Viewer"],
   "campaign:manage": ["Admin", "Manager", "MediaBuyer"],
   "results:import": ["Admin", "Manager", "MediaBuyer"],
+  "results:sync": ["Admin", "Manager", "MediaBuyer"],
   "creative:view": ["Admin", "Manager", "MediaBuyer", "Designer", "Viewer"],
   "creative:manage": ["Admin", "Manager", "Designer"],
   "creative:approve": ["Admin", "Manager"],

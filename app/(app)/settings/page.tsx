@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, FileSpreadsheet, Layers, SlidersHorizontal, Users } from "lucide-react";
+import { ChevronLeft, FileSpreadsheet, Layers, PlugZap, SlidersHorizontal, Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
@@ -13,6 +13,7 @@ const CARDS = [
   { href: "/settings/general", key: "general", icon: SlidersHorizontal },
   { href: "/settings/platforms", key: "platforms", icon: Layers },
   { href: "/settings/mappings", key: "mappings", icon: FileSpreadsheet },
+  { href: "/import/sync", key: "integrations", icon: PlugZap },
 ] as const;
 
 export default async function SettingsPage() {

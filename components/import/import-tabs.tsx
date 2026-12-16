@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 const TABS = [
   ["upload", "/import"],
+  ["sync", "/import/sync"],
   ["manual", "/import/manual"],
   ["history", "/import/history"],
 ] as const;

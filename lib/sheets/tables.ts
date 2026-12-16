@@ -33,6 +33,8 @@ export const TABLES = {
   ActivityLog: defineTable("ActivityLog", E.ActivityLogSchema),
   Settings: defineTable("Settings", E.SettingSchema),
   ShareLinks: defineTable("ShareLinks", E.ShareLinkSchema),
+  Integrations: defineTable("Integrations", E.IntegrationSchema),
+  SyncRuns: defineTable("SyncRuns", E.SyncRunSchema),
 } as const;
 
 export type Tables = typeof TABLES;

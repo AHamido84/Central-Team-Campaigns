@@ -11,6 +11,17 @@
     "app/api/reports/pdf/route.ts": {
       "maxDuration": 60,
       "memory": 2048
+    },
+    "app/api/cron/sync/route.ts": {
+      "maxDuration": 300
+    }
+  },
+  "schedules": {
+    "ads-sync": {
+      "schedule": "0 */3 * * *",
+      "timezone": "Asia/Riyadh",
+      "path": "/api/cron/sync",
+      "requestMethod": "POST"
     }
   }
 }

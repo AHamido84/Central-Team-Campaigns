@@ -16,6 +16,8 @@ export const CREATIVE_STATUS = ["idea", "in_progress", "review", "revisions", "a
 export const SCHEDULE_STATUS = ["scheduled", "published", "late", "cancelled"] as const;
 export const RESULT_SOURCES = ["import", "manual", "api"] as const;
 export const IMPORT_STATUS = ["completed", "rolled_back", "failed"] as const;
+export const SYNC_STATUS = ["running", "success", "partial", "failed"] as const;
+export const SYNC_TRIGGERS = ["schedule", "manual", "backfill"] as const;
 
 /* ---------- System columns (every tab) ---------- */
 export const systemShape = {
@@ -55,6 +57,8 @@ export const AdAccountSchema = z.object({
   platform_id: zStr,
   account_name: zStr,
   external_account_id: zStr,
+  /** Pull results from the platform API automatically (needs a connector for the platform). */
+  sync_enabled: zBool,
   ...systemShape,
 });
 
@@ -288,3 +292,41 @@ export type User = z.infer<typeof UserSchema>;
 export type ActivityLog = z.infer<typeof ActivityLogSchema>;
 export type Setting = z.infer<typeof SettingSchema>;
 export type ShareLink = z.infer<typeof ShareLinkSchema>;
+
+/** One row per connector (meta, monday, ...). Secrets live in environment variables, never here. */
+export const IntegrationSchema = z.object({
+  id: zStr,
+  provider: zStr,
+  is_active: zBool,
+  settings: zStr, // JSON, no secrets
+  running_since: zStr, // set while a sync runs, so two runs never overlap
+  last_sync_at: zStr,
+  last_status: zStr,
+  last_error: zStr,
+  ...systemShape,
+});
+
+/** One row per ad account per sync run that changed something, failed, or was started by hand. */
+export const SyncRunSchema = z.object({
+  id: zStr,
+  provider: zStr,
+  ad_account_id: zStr,
+  company_id: zStr,
+  platform_id: zStr,
+  trigger: zEnum([...SYNC_TRIGGERS], "schedule"),
+  date_from: zDate,
+  date_to: zDate,
+  started_at: zStr,
+  finished_at: zStr,
+  status: zEnum([...SYNC_STATUS], "running"),
+  rows_fetched: zNum,
+  rows_inserted: zNum,
+  rows_updated: zNum,
+  rows_unchanged: zNum,
+  import_batch_id: zStr,
+  error: zStr,
+  triggered_by: zStr,
+  ...systemShape,
+});
+export type Integration = z.infer<typeof IntegrationSchema>;
+export type SyncRun = z.infer<typeof SyncRunSchema>;
