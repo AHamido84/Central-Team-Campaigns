@@ -23,7 +23,11 @@ export const RAW_FIELDS = [
   "engagement",
 ] as const;
 export type RawField = (typeof RAW_FIELDS)[number];
-export type Totals = Record<RawField, number> & { rows: number };
+/**
+ * lead_spend / lead_count: spend and leads of lead rows only (result type "lead"),
+ * so CPL never divides the spend of message or awareness campaigns by a stray lead.
+ */
+export type Totals = Record<RawField, number> & { rows: number; lead_spend: number; lead_count: number };
 
 export const DERIVED_FIELDS = [
   "ctr",
@@ -47,12 +51,18 @@ export type Metrics = Totals & Derived;
 export type MetricKey = RawField | DerivedField;
 
 export function emptyTotals(): Totals {
-  const t = { rows: 0 } as Totals;
+  const t = { rows: 0, lead_spend: 0, lead_count: 0 } as Totals;
   for (const f of RAW_FIELDS) t[f] = 0;
   return t;
 }
 
-type RowLike = Partial<Record<RawField, number | string | null | undefined>>;
+type RowLike = Partial<Record<RawField, number | string | null | undefined>> & { result_type?: string | null };
+
+/** A lead row: result type says lead, or there is no result type and it has leads (manual or old imports). */
+const isLeadRow = (r: RowLike) => {
+  const type = String(r.result_type ?? "").trim();
+  return type ? /lead/i.test(type) : Number(r.leads ?? 0) > 0;
+};
 
 export function sumTotals(rows: Iterable<RowLike>): Totals {
   const t = emptyTotals();
@@ -61,6 +71,10 @@ export function sumTotals(rows: Iterable<RowLike>): Totals {
     for (const f of RAW_FIELDS) {
       const v = Number(r[f] ?? 0);
       if (Number.isFinite(v)) t[f] += v;
+    }
+    if (isLeadRow(r)) {
+      t.lead_spend += Number(r.spend ?? 0) || 0;
+      t.lead_count += Number(r.leads ?? 0) || 0;
     }
   }
   return t;
@@ -78,7 +92,7 @@ export function derive(t: Totals): Derived {
     // Note: summed daily reach over-counts unique people, so this is an upper-bound approximation.
     frequency: div(t.impressions, t.reach),
     cost_per_result: div(t.spend, t.results),
-    cpl: div(t.spend, t.leads),
+    cpl: div(t.lead_spend, t.lead_count),
     cost_per_message: div(t.spend, t.messages),
     cost_per_purchase: div(t.spend, t.purchases),
     roas: div(t.purchase_value, t.spend),

@@ -34,3 +34,18 @@ describe("metrics", () => {
     expect(pctChange(1, 0)).toBeNull();
   });
 });
+
+describe("CPL", () => {
+  it("uses only lead rows, so a stray lead in a messages campaign doesn't take all the spend", async () => {
+    const { metricsOf } = await import("@/lib/metrics");
+    const m = metricsOf([
+      { spend: 2900, messages: 100, leads: 1, result_type: "messaging_conversation_started" },
+      { spend: 300, leads: 6, result_type: "lead" },
+      { spend: 0, leads: 0, result_type: "lead" },
+    ]);
+    expect(m.leads).toBe(7);
+    expect(m.cpl).toBe(50);
+    expect(metricsOf([{ spend: 2900, messages: 100, leads: 1, result_type: "messaging_conversation_started" }]).cpl).toBeNull();
+    expect(metricsOf([{ spend: 100, leads: 4 }]).cpl).toBe(25);
+  });
+});
