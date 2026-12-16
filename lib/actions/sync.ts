@@ -5,7 +5,7 @@ import { canAccessCompany } from "@/lib/auth/permissions";
 import { authorize } from "@/lib/auth/session";
 import { getById, update } from "@/lib/sheets";
 import { initSheets } from "@/lib/sheets/init";
-import { companyToken, removeCompanyToken, saveCompanyToken } from "@/lib/sync/credentials";
+import { connContext, removeCompanyToken, saveAppCredentials, saveCompanyToken } from "@/lib/sync/credentials";
 import { connectorByKey } from "@/lib/sync/registry";
 import { runSync, type AccountResult } from "@/lib/sync/service";
 import { ConnectorError, type FetchRange } from "@/lib/sync/types";
@@ -68,25 +68,39 @@ export async function testConnectionAction(
     await authorize("settings:manage");
     const c = connectorByKey(provider);
     if (!c) return { ok: false, error: "notFound" };
-    const value = token?.trim() || (await companyToken(provider, companyId));
-    if (!value) return { ok: false, error: "notConfigured" };
-    return { ok: true, data: await c.testConnection(value) };
+    const ctx = await connContext(provider, companyId, token?.trim() || undefined);
+    if (!ctx.token) return { ok: false, error: "notConfigured" };
+    return { ok: true, data: await c.testConnection(ctx) };
   } catch (e) {
     return syncError(e);
   }
 }
 
 /** Saves a company's token encrypted, after checking it works. Admin only. */
-export async function saveCompanyTokenAction(provider: string, companyId: string, token: string): Promise<ActionResult<{ name: string; accounts: number }>> {
+export async function saveCompanyTokenAction(
+  provider: string,
+  companyId: string,
+  token: string | Record<string, string>,
+): Promise<ActionResult<{ name: string; accounts: number }>> {
   try {
     const user = await authorize("settings:manage");
     const c = connectorByKey(provider);
     const company = await getById("Companies", companyId);
     if (!c || !company) return { ok: false, error: "notFound" };
-    const value = token.trim();
-    if (!TOKEN_RE.test(value)) return { ok: false, error: "badTokenFormat" };
-    const info = await c.testConnection(value);
-    await saveCompanyToken(provider, companyId, value, user.email);
+    let value: string;
+    if (typeof token === "string") {
+      value = token.trim();
+      if (!TOKEN_RE.test(value)) return { ok: false, error: "badTokenFormat" };
+    } else {
+      // Several values (e.g. X: access token + secret), stored together as JSON.
+      const fields = c.tokenFields ?? [];
+      const clean = Object.fromEntries(fields.map((f) => [f.key, (token[f.key] ?? "").trim()]));
+      if (fields.some((f) => !f.optional && !TOKEN_RE.test(clean[f.key]))) return { ok: false, error: "badTokenFormat" };
+      value = JSON.stringify(clean);
+    }
+    const ctx = await connContext(provider, companyId, value);
+    const info = await c.testConnection(ctx);
+    await saveCompanyToken(provider, companyId, ctx.token, user.email, typeof token === "string" ? undefined : info.name || undefined);
     // The log says a token was set, never the token.
     await logActivity(user.email, "update", "Secret", companyId, { provider, owner: info.name, accounts: info.accounts.length });
     revalidatePath(`/companies/${companyId}`);
@@ -137,6 +151,24 @@ export async function upgradeSheetAction(): Promise<ActionResult<string[]>> {
     await logActivity(user.email, "update", "Sheet", "", { upgrade: log.filter((l) => /[+~]/.test(l)) });
     revalidatePath("/", "layout");
     return { ok: true, data: log.filter((l) => /^\s+[+~]/.test(l)).map((l) => l.trim()) };
+  } catch (e) {
+    return toError(e);
+  }
+}
+
+/** Saves a platform app's keys (client id / secret). Empty fields keep their saved value. Admin only. */
+export async function saveAppCredentialsAction(provider: string, values: Record<string, string>): Promise<ActionResult<null>> {
+  try {
+    const user = await authorize("settings:manage");
+    const c = connectorByKey(provider);
+    if (!c?.appFields) return { ok: false, error: "notFound" };
+    const allowed = new Set(c.appFields.map((f) => f.key));
+    const clean = Object.fromEntries(Object.entries(values).filter(([k, v]) => allowed.has(k) && typeof v === "string" && v.length <= 2000));
+    const merged = await saveAppCredentials(provider, clean, user.email);
+    const missing = c.appFields.filter((f) => !f.optional && !merged[f.key]).map((f) => f.key);
+    await logActivity(user.email, "update", "Secret", `${provider}:app`, { provider, fields: Object.keys(clean).filter((k) => clean[k]) });
+    revalidatePath("/settings/ad-platforms");
+    return missing.length ? { ok: false, error: `appKeysMissing:${missing.join(",")}` } : { ok: true, data: null };
   } catch (e) {
     return toError(e);
   }

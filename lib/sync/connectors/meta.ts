@@ -205,7 +205,9 @@ export const metaConnector: Connector = {
   key: "meta",
   label: "Meta",
   platforms: ["meta", "facebook", "instagram"],
-  async testConnection(token) {
+  auth: "token",
+  setupUrl: "https://business.facebook.com/settings/system-users",
+  async testConnection({ token }) {
     const [me] = await graph<{ id: string; name: string }>(token, "me", { fields: "id,name" });
     const accounts = await graph<{ id: string; name: string; currency: string; timezone_name: string }>(
       token,
@@ -216,7 +218,7 @@ export const metaConnector: Connector = {
     return { name: me?.name ?? "", accounts: accounts.map((a) => ({ id: a.id, name: a.name, currency: a.currency, timezone: a.timezone_name })) };
   },
 
-  async listCampaigns(token, accountId) {
+  async listCampaigns({ token }, accountId) {
     const id = normalizeAccountId(accountId);
     if (!id) throw new ConnectorError("accountNotFound");
     const rows = await graph<{ id: string; name: string; objective?: string; effective_status?: string; daily_budget?: string; lifetime_budget?: string; start_time?: string; stop_time?: string }>(
@@ -242,7 +244,7 @@ export const metaConnector: Connector = {
     });
   },
 
-  async fetchDaily(token, accountId, range: FetchRange) {
+  async fetchDaily({ token }, accountId, range: FetchRange) {
     const id = normalizeAccountId(accountId);
     if (!id) throw new ConnectorError("accountNotFound");
     const rows = await graph<MetaInsight>(

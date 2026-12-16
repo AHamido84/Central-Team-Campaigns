@@ -3,9 +3,9 @@ import { writeResultRows } from "@/lib/import/service";
 import { normalizeName } from "@/lib/import/normalize";
 import { bulkUpdate, getAll, insert, nowIso, update } from "@/lib/sheets/repository";
 import type { AdAccount, Campaign, SyncRun } from "@/types/entities";
-import { companyTokens } from "./credentials";
+import { appCredentials, companyTokens, saveCompanyToken } from "./credentials";
 import { connectorFor } from "./registry";
-import { ConnectorError, type Connector, type FetchRange, type RemoteCampaign } from "./types";
+import { ConnectorError, type ConnContext, type Connector, type FetchRange, type RemoteCampaign } from "./types";
 
 /** Every run pulls the last N days again: Meta keeps adjusting recent days (attribution). */
 export const DEFAULT_LOOKBACK_DAYS = 7;
@@ -99,18 +99,18 @@ async function refreshCampaigns(account: AdAccount, remote: RemoteCampaign[]): P
   return patches.length;
 }
 
-async function syncAccount(account: AdAccount, connector: Connector, token: string, range: FetchRange, opts: SyncOptions): Promise<AccountResult> {
+async function syncAccount(account: AdAccount, connector: Connector, ctx: ConnContext, range: FetchRange, opts: SyncOptions): Promise<AccountResult> {
   const res: AccountResult = { accountId: account.id, accountName: account.account_name, companyId: account.company_id, status: "running", fetched: 0, inserted: 0, updated: 0, unchanged: 0, campaignsCreated: 0, campaignsUpdated: 0 };
   const startedAt = nowIso();
   let batchId = "";
   // No token for this company: say so, but don't fill the log every 3 hours with it.
-  if (!token && opts.trigger === "schedule") return { ...res, status: "failed", error: "notConfigured" };
+  if (!ctx.token && opts.trigger === "schedule") return { ...res, status: "failed", error: "notConfigured" };
   try {
-    if (!token) throw new ConnectorError("notConfigured");
-    const remote = await connector.listCampaigns(token, account.external_account_id);
+    if (!ctx.token) throw new ConnectorError("notConfigured");
+    const remote = await connector.listCampaigns(ctx, account.external_account_id);
     const byId = new Map(remote.map((c) => [c.externalId, c]));
     const rows = [];
-    for (const chunk of chunkRange(range)) rows.push(...(await connector.fetchDaily(token, account.external_account_id, chunk)));
+    for (const chunk of chunkRange(range)) rows.push(...(await connector.fetchDaily(ctx, account.external_account_id, chunk)));
     res.fetched = rows.length;
     if (rows.length) {
       const w = await writeResultRows(
@@ -182,14 +182,24 @@ export async function runSync(opts: SyncOptions): Promise<{ range: FetchRange; r
     }
     await update("Integrations", row.id, { running_since: nowIso() }, opts.actor);
     const mine: AccountResult[] = [];
-    const tokens = await companyTokens(provider);
+    const [tokens, app] = await Promise.all([companyTokens(provider), appCredentials(provider)]);
     try {
       for (const { account, connector } of targets.filter((t) => t.connector.key === provider)) {
         if (opts.deadline && Date.now() > opts.deadline) {
           remaining++;
           continue;
         }
-        mine.push(await syncAccount(account, connector, tokens.get(account.company_id) ?? "", range, opts));
+        const token = tokens.get(account.company_id) ?? "";
+        const ctx: ConnContext = {
+          token,
+          app,
+          save: async (next) => {
+            if (!next || next === token) return;
+            tokens.set(account.company_id, next);
+            await saveCompanyToken(provider, account.company_id, next, "sync");
+          },
+        };
+        mine.push(await syncAccount(account, connector, ctx, range, opts));
       }
     } finally {
       const failed = mine.filter((r) => r.status === "failed");

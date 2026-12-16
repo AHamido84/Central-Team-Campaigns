@@ -28,9 +28,33 @@ export class ConnectorError extends Error {
   }
 }
 
+/** A credential field typed by an Admin (app keys, or a token pasted per company). */
+export interface CredentialField {
+  key: string;
+  /** Shown as a password box and masked afterwards. */
+  secret?: boolean;
+  optional?: boolean;
+}
+
 /**
- * One connector per ad platform. To add TikTok, Snapchat or Google Ads, add a
- * file in lib/sync/connectors that implements this and register it in
+ * What a connector gets for one company: the company's saved credential
+ * (a token, or JSON for OAuth and multi-field logins), the platform app's keys
+ * (client id / secret), and a way to store a refreshed token.
+ */
+export interface ConnContext {
+  token: string;
+  app: Record<string, string>;
+  save?: (token: string) => Promise<void>;
+}
+
+export interface TestResult {
+  name: string;
+  accounts: { id: string; name: string; currency: string; timezone: string }[];
+}
+
+/**
+ * One connector per ad platform. To add a platform, add a file in
+ * lib/sync/connectors that implements this and register it in
  * lib/sync/registry.ts. Nothing else in the app needs to change.
  */
 export interface Connector {
@@ -39,9 +63,24 @@ export interface Connector {
   label: string;
   /** Platform names (Platforms tab) it serves, lower case. */
   platforms: string[];
-  /** Who the token belongs to and which ad accounts it can read. */
-  testConnection(token: string): Promise<{ name: string; accounts: { id: string; name: string; currency: string; timezone: string }[] }>;
-  listCampaigns(token: string, accountId: string): Promise<RemoteCampaign[]>;
-  /** Daily rows at ad level, in the same shape the file import uses. */
-  fetchDaily(token: string, accountId: string, range: FetchRange): Promise<ImportRow[]>;
+  /**
+   * "token": an Admin pastes the company's token (or `tokenFields`).
+   * "oauth": an Admin presses Connect and signs in on the platform.
+   */
+  auth: "token" | "oauth";
+  /** Keys of the platform app, entered once in Settings → Ad platforms. */
+  appFields?: CredentialField[];
+  /** For auth "token" with more than one value; stored as JSON. Default: one token. */
+  tokenFields?: CredentialField[];
+  /** Where the Admin creates the app and finds its keys. */
+  setupUrl?: string;
+  /** For auth "oauth". */
+  authorizeUrl?(app: Record<string, string>, redirectUri: string, state: string): string;
+  /** For auth "oauth": turns the code from the callback into the value we store. */
+  exchangeCode?(app: Record<string, string>, code: string, redirectUri: string): Promise<string>;
+  /** Who the credential belongs to and which ad accounts it can read. */
+  testConnection(ctx: ConnContext): Promise<TestResult>;
+  listCampaigns(ctx: ConnContext, accountId: string): Promise<RemoteCampaign[]>;
+  /** Daily rows (ad level when the platform allows), in the same shape the file import uses. */
+  fetchDaily(ctx: ConnContext, accountId: string, range: FetchRange): Promise<ImportRow[]>;
 }

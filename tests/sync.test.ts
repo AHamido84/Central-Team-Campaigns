@@ -181,7 +181,7 @@ describe("runSync", () => {
     await repo.insert("AdAccounts", { company_id: other, platform_id: platformId, account_name: "Other", external_account_id: "act_999", sync_enabled: true }, "t");
     const seen: string[] = [];
     vi.spyOn(metaConnector, "fetchDaily").mockImplementation(async (token, id) => {
-      seen.push(`${id}:${token.slice(-4)}`);
+      seen.push(`${id}:${token.token.slice(-4)}`);
       return [];
     });
     const out = await runSync({ trigger: "schedule", actor: "s", range });

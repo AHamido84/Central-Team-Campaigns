@@ -184,7 +184,10 @@
     "boardNotFound": "البورد غير موجود أو التوكن لا يراه.",
     "archiveFirst": "أرشف الشركة الأول قبل حذفها.",
     "nameMismatch": "الاسم المكتوب مش مطابق لاسم الشركة.",
-    "companyHasData": "الشركة فيها بيانات، فمش هينفع تتمسح. امسح بياناتها الأول."
+    "companyHasData": "الشركة فيها بيانات، فمش هينفع تتمسح. امسح بياناتها الأول.",
+    "appKeysMissing": "مفاتيح الـ App ناقصة لهذه المنصة: {fields}. أضفها من الإعدادات ← مفاتيح المنصات.",
+    "badAppKeys": "مفاتيح الـ App غلط (Client ID أو Secret). راجعها في الإعدادات ← مفاتيح المنصات.",
+    "googleNotApproved": "مشروع Google Cloud لسه ما خدش صلاحية على الحسابات الحقيقية. اطلب مستوى Explorer من صفحة Google Ads API في الـ Console."
   },
   "status": {
     "active": "نشطة",
@@ -381,6 +384,10 @@
       "integrations": {
         "title": "ربط المنصات",
         "body": "مزامنة نتائج Meta تلقائيًا وحالة كل حساب إعلاني"
+      },
+      "adApps": {
+        "title": "مفاتيح المنصات الإعلانية",
+        "body": "App ID وSecret لكل منصة (TikTok وSnapchat وGoogle وX وLinkedIn)"
       }
     },
     "users": {
@@ -1179,7 +1186,16 @@
     "linkHelp": "لمزامنة حساب غير مربوط، أضفه بالأسفل بنفس رقم الحساب (act_…).",
     "remove": "حذف التوكن",
     "removeConfirm": "حذف التوكن؟ ستتوقف مزامنة حسابات هذه الشركة حتى تضيف توكن جديد.",
-    "removed": "تم حذف التوكن"
+    "removed": "تم حذف التوكن",
+    "sectionTitle": "ربط المنصات الإعلانية",
+    "sectionBody": "لكل منصة: سجّل الدخول بحساب الشركة أو أضف التوكن، وبعدين ضيف الحسابات الإعلانية تحت برقمها. المزامنة بتشتغل تلقائي كل 3 ساعات.",
+    "appMissing": "لازم مفاتيح الـ App الأول.",
+    "appMissingLink": "الإعدادات ← مفاتيح المنصات",
+    "connect": "ربط الحساب",
+    "reconnect": "إعادة الربط",
+    "oauthDenied": "تم إلغاء تسجيل الدخول.",
+    "oauthConnected": "تم ربط {name}، ويرى {n} حساب إعلاني",
+    "dialogBody_x": "من developer.x.com افتح الـ App ← Keys and tokens ← Access Token and Secret (بصلاحية Read) بحساب X اللي عنده صلاحية على الحساب الإعلاني."
   },
   "crm": {
     "subtitle": "عملاء Monday: كم عميل جاء، كم واحد تم التواصل معه، وكم صفقة تمت",
@@ -1352,6 +1368,67 @@
       "remove": "حذف التوكن",
       "removeConfirm": "حذف توكن Monday؟ ستتوقف مزامنة العملاء.",
       "removed": "تم حذف التوكن"
+    }
+  },
+  "adApps": {
+    "subtitle": "مفاتيح الـ App لكل منصة، بتتدخل مرة واحدة وبتستخدمها كل الشركات",
+    "intro": "كل منصة محتاجة App مطوّر واحد، والشركات بعد كده بتربط حساباتها من صفحة كل شركة. المفاتيح بتتحفظ مشفّرة، وما بيظهرش منها غير آخر 4 حروف.",
+    "appUrlWarning": "APP_URL مش مضبوط في Vercel، فعنوان الرجوع اللي تحت مأخوذ من الصفحة الحالية. اضبطه قبل ما تسجّل العنوان في المنصات.",
+    "ready": "جاهز",
+    "notReady": "ناقص مفاتيح",
+    "openConsole": "فتح صفحة المطوّرين",
+    "redirectUri": "عنوان الرجوع (Redirect URI): انسخه وحطه في إعدادات الـ App على المنصة",
+    "copy": "نسخ",
+    "copied": "تم النسخ",
+    "save": "حفظ",
+    "saved": "تم حفظ المفاتيح",
+    "savedAs": "محفوظ: {v}",
+    "keep": "اتركه فاضي عشان يفضل المحفوظ",
+    "optional": "اختياري",
+    "encrypted": "بتتحفظ مشفّرة (AES-256-GCM)",
+    "fields": {
+      "app_id": "App ID",
+      "secret": "Secret",
+      "client_id": "Client ID",
+      "client_secret": "Client Secret",
+      "developer_token": "Developer token (اختياري)",
+      "login_customer_id": "رقم حساب المدير MCC (لو الحسابات تحت MCC)",
+      "consumer_key": "API Key (Consumer Key)",
+      "consumer_secret": "API Key Secret",
+      "access_token": "Access Token",
+      "access_token_secret": "Access Token Secret"
+    },
+    "steps": {
+      "tiktok": [
+        "ادخل business-api.tiktok.com وسجّل كمطوّر، وبعدين My Apps ← Create.",
+        "اختار صلاحيات قراءة: Ad Account Management وCampaign/Ad Management وReporting.",
+        "حط عنوان الرجوع اللي تحت في Advertiser redirect URL، وابعت الـ App للمراجعة (عادةً من يوم لـ 3 أيام).",
+        "بعد الموافقة انسخ App ID وSecret هنا. بعد كده من صفحة كل شركة اضغط «ربط الحساب»."
+      ],
+      "snapchat": [
+        "من Snapchat Business Manager ← Business Details ← OAuth Apps ← +OAuth App.",
+        "حط عنوان الرجوع اللي تحت في Redirect URI.",
+        "انسخ Client ID وClient Secret هنا (الـ Secret بيظهر مرة واحدة بس).",
+        "من صفحة كل شركة اضغط «ربط الحساب» وسجّل دخول بحساب Snap اللي عنده صلاحية على الحساب الإعلاني."
+      ],
+      "google": [
+        "من Google Cloud Console اعمل مشروع وفعّل Google Ads API.",
+        "من صفحة Google Ads API في الـ Console اطلب مستوى Explorer (كفاية للتقارير).",
+        "اعمل OAuth client من نوع Web application، وحط عنوان الرجوع اللي تحت في Authorized redirect URIs، وأكمل OAuth consent screen.",
+        "انسخ Client ID وClient Secret هنا. لو حساباتك تحت حساب مدير (MCC)، اكتب رقمه.",
+        "من صفحة كل شركة اضغط «ربط الحساب» وسجّل دخول بحساب Google اللي عنده صلاحية على الحسابات."
+      ],
+      "x": [
+        "قدّم على X Ads API من ads.x.com/help أو developer.x.com (الموافقة يدوية وممكن تاخد أسابيع).",
+        "بعد الموافقة افتح الـ App ← Keys and tokens، وانسخ API Key وAPI Key Secret هنا.",
+        "لكل شركة: ولّد Access Token وSecret بحساب X اللي عنده صلاحية على الحساب الإعلاني، وضيفهم من صفحة الشركة."
+      ],
+      "linkedin": [
+        "من linkedin.com/developers اعمل App واربطه بصفحة الشركة على LinkedIn.",
+        "من تبويب Products اطلب Advertising API (الموافقة يدوية وممكن تاخد أسابيع).",
+        "في تبويب Auth حط عنوان الرجوع اللي تحت، وانسخ Client ID وClient Secret هنا.",
+        "من صفحة كل شركة اضغط «ربط الحساب». التوكن بيعيش 60 يوم، وبعدها لازم تعيد الربط لو الـ App مش متاح له refresh token."
+      ]
     }
   }
 }

@@ -206,6 +206,24 @@ ADMIN_PASSWORD=كلمة-مرور-طويلة-وقوية
 
 ---
 
+## مزامنة باقي المنصات (TikTok وSnapchat وGoogle Ads/YouTube وX وLinkedIn)
+
+نفس فكرة Meta: كل شركة لها ربط خاص بها، والبيانات محفوظة مشفّرة داخل المنصة، والمزامنة تعمل كل 3 ساعات.
+
+1. **أنشئ تطبيقًا مرة واحدة لكل منصة** (حساب مطوّر)، وضع مفاتيحه في **الإعدادات ← مفاتيح المنصات الإعلانية** (`/settings/ad-platforms`). الصفحة تعرض خطوات كل منصة و**رابط الرجوع (Redirect URI)** الذي يجب نسخه في إعدادات التطبيق. يجب ضبط `APP_URL` على Vercel لأن الرابط مبني عليه.
+2. **اربط حساب كل شركة:** صفحة الشركة ← تبويب الحسابات الإعلانية ← زر **«ربط الحساب»** بجوار المنصة، ثم سجّل الدخول ووافق. X يُربط بإدخال Access Token وSecret يدويًا.
+3. **أضف الحساب الإعلاني** برقمه (Advertiser ID في TikTok، Ad Account ID في Snapchat، Customer ID في Google Ads، Account ID في X وLinkedIn) وفعّل المزامنة.
+
+| المنصة | ما تحتاجه | ملاحظات |
+|---|---|---|
+| TikTok | App ID + Secret من TikTok for Business Developers | يحتاج موافقة على التطبيق وصلاحية Ads Management/Reporting |
+| Snapchat | Client ID + Secret من Snapchat Business Manager ← Business Details ← OAuth Apps | التوكن يتجدد تلقائيًا |
+| Google Ads (يشمل YouTube) | OAuth Client (Web) من Google Cloud مع تفعيل Google Ads API | Developer Token اختياري؛ Login Customer ID لو الحسابات تحت MCC. النتائج على مستوى الحملة |
+| X | Consumer Key + Secret، وAccess Token + Secret للشركة | يحتاج موافقة X Ads API |
+| LinkedIn | Client ID + Secret مع منتج Advertising API | يحتاج موافقة LinkedIn، الصلاحيات r_ads وr_ads_reporting |
+
+متغيرات اختيارية: `GOOGLE_ADS_API_VERSION` (الافتراضي v26) و`LINKEDIN_API_VERSION` (الافتراضي 202605) عند تغيّر إصدارات المنصات.
+
 ## قسم CRM: عملاء Monday
 
 قسم **CRM** في القائمة يقرأ العملاء من بوردات Monday.com، ويعرض عدد العملاء، ومن تم التواصل معه، ومن تم البيع له، وقيمة المبيعات، لكل شركة وبورد ومصدر وحملة. المنصة **تقرأ فقط** ولا تعدّل أي شيء في Monday.
