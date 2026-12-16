@@ -21,6 +21,10 @@ export const PERMISSIONS = {
   "budget:manage": ["Admin", "Manager"],
   "report:view": ["Admin", "Manager", "MediaBuyer", "Viewer"],
   "report:share": ["Admin", "Manager"],
+  "crm:view": ["Admin", "Manager", "MediaBuyer", "Viewer"],
+  "crm:manage": ["Admin", "Manager"],
+  /** Full customer phone numbers. Others see the last 4 digits. */
+  "customer:phone": ["Admin", "Manager", "MediaBuyer"],
   "settings:manage": ["Admin"],
   "user:manage": ["Admin"],
 } as const satisfies Record<string, readonly Role[]>;

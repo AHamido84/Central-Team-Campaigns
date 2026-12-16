@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CalendarDays, FileBarChart, Building2, LayoutDashboard, Megaphone, Palette, Settings, Upload, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, FileBarChart, Building2, LayoutDashboard, Megaphone, Palette, Settings, Upload, UsersRound, Wallet, type LucideIcon } from "lucide-react";
 import type { NavItem, NavKey } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +15,7 @@ const ICONS: Record<NavKey, LucideIcon> = {
   schedule: CalendarDays,
   budgets: Wallet,
   reports: FileBarChart,
+  crm: UsersRound,
   settings: Settings,
 };
 

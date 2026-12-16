@@ -1,6 +1,6 @@
 import type { Permission } from "@/lib/auth/permissions";
 
-export type NavKey = "dashboard" | "companies" | "campaigns" | "import" | "creatives" | "schedule" | "budgets" | "reports" | "settings";
+export type NavKey = "dashboard" | "companies" | "campaigns" | "import" | "creatives" | "schedule" | "budgets" | "reports" | "crm" | "settings";
 
 export interface NavItem {
   key: NavKey;
@@ -18,5 +18,6 @@ export const NAV: NavItem[] = [
   { key: "schedule", href: "/schedule", permission: "schedule:view", group: "groupWork" },
   { key: "budgets", href: "/budgets", permission: "budget:view", group: "groupInsights" },
   { key: "reports", href: "/reports", permission: "report:view", group: "groupInsights" },
+  { key: "crm", href: "/crm", permission: "crm:view", group: "groupInsights" },
   { key: "settings", href: "/settings", permission: "settings:manage", group: "groupAdmin" },
 ];

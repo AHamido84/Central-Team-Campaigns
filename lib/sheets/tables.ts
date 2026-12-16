@@ -36,6 +36,8 @@ export const TABLES = {
   Integrations: defineTable("Integrations", E.IntegrationSchema),
   SyncRuns: defineTable("SyncRuns", E.SyncRunSchema),
   Secrets: defineTable("Secrets", E.SecretSchema),
+  CrmBoards: defineTable("CrmBoards", E.CrmBoardSchema),
+  Customers: defineTable("Customers", E.CustomerSchema),
 } as const;
 
 export type Tables = typeof TABLES;

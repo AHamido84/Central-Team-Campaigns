@@ -342,3 +342,69 @@ export const SyncRunSchema = z.object({
 export type Integration = z.infer<typeof IntegrationSchema>;
 export type SyncRun = z.infer<typeof SyncRunSchema>;
 export type Secret = z.infer<typeof SecretSchema>;
+
+/* ---------- CRM (Monday.com, read only) ---------- */
+/**
+ * A rule that decides "contacted" or "sold" for a Monday item, stored as JSON.
+ * kind "group": the item is in one of `values` (group ids).
+ * kind "values": the column's text is one of `values` (status labels, dropdown labels; "v" = checked box).
+ * kind "notEmpty": the column has any value. kind "none": never.
+ */
+export const CRM_RULE_KINDS = ["none", "group", "values", "notEmpty"] as const;
+export type CrmRuleKind = (typeof CRM_RULE_KINDS)[number];
+export interface CrmRule {
+  kind: CrmRuleKind;
+  column?: string;
+  values?: string[];
+}
+
+/** One Monday board linked to a company, with the columns picked on the mapping screen. */
+export const CrmBoardSchema = z.object({
+  id: zStr,
+  board_id: zStr,
+  board_name: zStr,
+  workspace_name: zStr,
+  company_id: zStr,
+  is_active: zBool,
+  name_column: zStr, // "" = item name
+  phone_column: zStr,
+  date_column: zStr, // "" = item creation date
+  campaign_column: zStr,
+  lead_id_column: zStr,
+  source_column: zStr,
+  status_column: zStr, // shown as the customer's status
+  amount_column: zStr,
+  contacted_rule: zStr, // CrmRule JSON
+  sale_rule: zStr, // CrmRule JSON
+  items_count: zNum,
+  last_sync_at: zStr,
+  last_status: zStr,
+  last_error: zStr,
+  ...systemShape,
+});
+
+/** One row per Monday item on a linked board. row_key = board_id:item_id. */
+export const CustomerSchema = z.object({
+  id: zStr,
+  row_key: zStr,
+  board_id: zStr,
+  item_id: zStr,
+  company_id: zStr,
+  name: zStr,
+  phone: zStr, // full number; screens mask it for roles without customer:phone
+  date: zDate, // Riyadh date the customer came in
+  group_name: zStr,
+  status_text: zStr,
+  contacted: zBool,
+  sold: zBool,
+  sale_amount: zNum,
+  source_text: zStr,
+  campaign_text: zStr,
+  lead_id: zStr,
+  campaign_id: zStr, // linked campaign (manual or matched)
+  match_method: zStr, // manual | lead_id | code | name | ""
+  monday_updated_at: zStr,
+  ...systemShape,
+});
+export type CrmBoard = z.infer<typeof CrmBoardSchema>;
+export type Customer = z.infer<typeof CustomerSchema>;
