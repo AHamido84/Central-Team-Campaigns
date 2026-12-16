@@ -1295,7 +1295,8 @@
         "values": "column value",
         "notEmpty": "column not empty"
       },
-      "partial": "Not finished, the next sync continues"
+      "partial": "Not finished, the next sync continues",
+      "retry": "Try again"
     },
     "token": {
       "subtitle": "The Monday token used to read boards (Admin only)",

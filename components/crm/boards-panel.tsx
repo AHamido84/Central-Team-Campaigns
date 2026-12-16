@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Link2, Pencil, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -22,19 +22,35 @@ import { SheetGapsBanner } from "./sheet-gaps-banner";
 function BoardPicker({ open, onOpenChange, linked, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; linked: Set<string>; onPick: (b: MondayBoardInfo) => void }) {
   const t = useTranslations("crm.boards");
   const locale = useLocale();
-  const { pending, run } = useAction();
+  const errorText = useErrorText();
   const [boards, setBoards] = useState<MondayBoardInfo[] | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const [q, setQ] = useState("");
-  const load = () => run(() => mondayBoardsAction(), { success: false, onSuccess: setBoards });
+  const [attempt, setAttempt] = useState(0);
+
+  // Load when the dialog opens. The dialog is opened from outside, so this can't hang off onOpenChange.
+  useEffect(() => {
+    if (!open || boards) return;
+    let alive = true;
+    setLoading(true);
+    setError("");
+    mondayBoardsAction()
+      .then((res) => {
+        if (!alive) return;
+        if (res.ok) setBoards(res.data);
+        else setError(res.error);
+      })
+      .catch(() => alive && setError("network"))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [open, boards, attempt]);
+
   const list = (boards ?? []).filter((b) => !q || `${b.name} ${b.workspace}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        onOpenChange(o);
-        if (o && !boards) load();
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("pickTitle")}</DialogTitle>
@@ -44,7 +60,12 @@ function BoardPicker({ open, onOpenChange, linked, onPick }: { open: boolean; on
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchBoards")} className="ps-9" />
         </div>
-        {pending && !boards ? (
+        {error ? (
+          <div className="space-y-3 py-4 text-center text-sm">
+            <p className="text-destructive">{errorText(error)}</p>
+            <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t("retry")}</Button>
+          </div>
+        ) : loading || !boards ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{t("loadingBoards")}</p>
         ) : (
           <ul className="max-h-[55dvh] divide-y overflow-y-auto rounded-lg border">
