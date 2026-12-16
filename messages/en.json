@@ -181,7 +181,9 @@
     "alreadyRunning": "Another sync is running.",
     "badTokenFormat": "The token format looks wrong. Copy all of it with no spaces.",
     "secretsKeyMissing": "The encryption key is not set. Add SECRETS_KEY (or AUTH_SECRET) in Vercel.",
-    "boardNotFound": "The board doesn't exist or the token can't see it."
+    "boardNotFound": "The board doesn't exist or the token can't see it.",
+    "archiveFirst": "Archive the company before deleting it.",
+    "nameMismatch": "The name doesn't match the company name."
   },
   "status": {
     "active": "Active",
@@ -229,6 +231,31 @@
       "budgets": "Budgets & targets",
       "accounts": "Ad accounts",
       "reports": "Reports"
+    },
+    "delete": {
+      "button": "Delete permanently",
+      "title": "Delete “{name}” permanently",
+      "body": "The company and all its data disappear from every screen and report. Rows are marked is_deleted in the Sheet, not erased, so they can be restored by hand. Tokens are wiped.",
+      "counting": "Counting data…",
+      "empty": "The company has no data.",
+      "typeName": "Type the company name to confirm: {name}",
+      "cancel": "Cancel",
+      "confirm": "Delete permanently",
+      "done": "“{name}” deleted",
+      "tables": {
+        "AdAccounts": "Ad accounts",
+        "Campaigns": "Campaigns",
+        "AdSets": "Ad sets",
+        "Creatives": "Creatives",
+        "CreativeSchedule": "Schedule entries",
+        "DailyResults": "Daily result rows",
+        "ImportBatches": "Imports",
+        "Budgets": "Budgets",
+        "Targets": "Targets",
+        "CrmBoards": "Monday boards",
+        "Customers": "CRM customers",
+        "Secrets": "Tokens"
+      }
     }
   },
   "accounts": {

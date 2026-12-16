@@ -181,7 +181,9 @@
     "alreadyRunning": "مزامنة أخرى تعمل الآن.",
     "badTokenFormat": "شكل التوكن غير صحيح. انسخه كاملًا بدون مسافات.",
     "secretsKeyMissing": "مفتاح التشفير غير مضبوط. أضف SECRETS_KEY (أو AUTH_SECRET) في Vercel.",
-    "boardNotFound": "البورد غير موجود أو التوكن لا يراه."
+    "boardNotFound": "البورد غير موجود أو التوكن لا يراه.",
+    "archiveFirst": "أرشف الشركة الأول قبل حذفها.",
+    "nameMismatch": "الاسم المكتوب مش مطابق لاسم الشركة."
   },
   "status": {
     "active": "نشطة",
@@ -229,6 +231,31 @@
       "budgets": "الميزانيات والأهداف",
       "accounts": "الحسابات الإعلانية",
       "reports": "التقارير"
+    },
+    "delete": {
+      "button": "حذف نهائي",
+      "title": "حذف «{name}» نهائيًا",
+      "body": "هتتمسح الشركة وكل بياناتها من كل الشاشات والتقارير. الصفوف بتتعلّم كمحذوفة في الشيت (is_deleted) ومش بتتشال، فممكن ترجّعها يدويًا لو احتجت. التوكنات بتتمسح فعليًا.",
+      "counting": "جارٍ حساب البيانات…",
+      "empty": "الشركة مفيهاش بيانات.",
+      "typeName": "اكتب اسم الشركة للتأكيد: {name}",
+      "cancel": "إلغاء",
+      "confirm": "احذف نهائيًا",
+      "done": "تم حذف «{name}»",
+      "tables": {
+        "AdAccounts": "حسابات إعلانية",
+        "Campaigns": "حملات",
+        "AdSets": "مجموعات إعلانية",
+        "Creatives": "تصاميم",
+        "CreativeSchedule": "مواعيد نشر",
+        "DailyResults": "صفوف نتائج يومية",
+        "ImportBatches": "عمليات استيراد",
+        "Budgets": "ميزانيات",
+        "Targets": "أهداف",
+        "CrmBoards": "بوردات Monday",
+        "Customers": "عملاء CRM",
+        "Secrets": "توكنات"
+      }
     }
   },
   "accounts": {

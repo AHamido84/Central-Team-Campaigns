@@ -5,6 +5,7 @@ import { authorize } from "@/lib/auth/session";
 import { insert, update, getById, getAll, softDelete } from "@/lib/sheets";
 import { AdAccountInput, CompanyInput, PlatformInput } from "@/types/forms";
 import type { AdAccount, Company, Platform } from "@/types/entities";
+import { companyDataCounts, deleteCompanyCascade } from "@/lib/companies/delete";
 import { toError, type ActionResult } from "./result";
 
 export async function createCompany(input: unknown): Promise<ActionResult<Company>> {
@@ -99,6 +100,38 @@ export async function savePlatform(id: string | null, input: unknown): Promise<A
     await logActivity(user.email, id ? "update" : "create", "Platform", row.id, data);
     revalidatePath("/settings/platforms");
     return { ok: true, data: row };
+  } catch (e) {
+    return toError(e);
+  }
+}
+
+/* ---------- Delete (Admin, archived companies only) ---------- */
+
+export async function companyDataAction(id: string): Promise<ActionResult<Record<string, number>>> {
+  try {
+    await authorize("settings:manage");
+    return { ok: true, data: await companyDataCounts(id) };
+  } catch (e) {
+    return toError(e);
+  }
+}
+
+/**
+ * Deletes an archived company with its campaigns, results, accounts, creatives,
+ * budgets, tokens and CRM customers. The admin types the company name to confirm.
+ */
+export async function deleteCompanyAction(id: string, confirmName: string): Promise<ActionResult<Record<string, number>>> {
+  try {
+    const user = await authorize("settings:manage");
+    const company = await getById("Companies", id);
+    if (!company) return { ok: false, error: "notFound" };
+    if (company.status !== "archived") return { ok: false, error: "archiveFirst" };
+    const names = [company.name_ar, company.name_en].map((n) => n.trim()).filter(Boolean);
+    if (!names.includes(confirmName.trim())) return { ok: false, error: "nameMismatch" };
+    const removed = await deleteCompanyCascade(id, user.email);
+    await logActivity(user.email, "delete", "Company", id, { name: company.name_ar, removed });
+    revalidatePath("/", "layout");
+    return { ok: true, data: removed };
   } catch (e) {
     return toError(e);
   }

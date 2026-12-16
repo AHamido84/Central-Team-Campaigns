@@ -11,6 +11,7 @@ import { PlatformTokenCard } from "@/components/companies/platform-token-card";
 import { CONNECTORS, connectorFor } from "@/lib/sync/registry";
 import { tokenStatuses } from "@/lib/sync/credentials";
 import { ArchiveCompanyButton } from "@/components/companies/archive-button";
+import { DeleteCompanyButton } from "@/components/companies/delete-company-button";
 import { CompanyFormDialog } from "@/components/companies/company-form-dialog";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { COMPANY_TABS, CompanyTabs, TAB_PERMISSION, type CompanyTab } from "@/components/companies/company-tabs";
@@ -133,6 +134,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
           <div className="flex gap-2">
             <CompanyFormDialog company={company} trigger={<Button variant="outline"><Pencil />{t("common.edit")}</Button>} />
             <ArchiveCompanyButton id={company.id} archived={company.status === "archived"} />
+            {company.status === "archived" && hasPermission(user, "settings:manage") && <DeleteCompanyButton id={company.id} name={company.name_ar || company.name_en} />}
           </div>
         )}
       </div>
